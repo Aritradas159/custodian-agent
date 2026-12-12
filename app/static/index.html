@@ -271,38 +271,53 @@
     <!-- RECENT INCIDENTS + LIVE 7-STEP TIMELINE -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <!-- RECENT INCIDENTS LIST -->
-      <aside class="lg:col-span-4 rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-4 flex flex-col">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-sm font-semibold text-slate-700 dark:text-slate-200">Recent Incidents</h2>
-          <button id="refresh-btn" type="button" class="text-xs text-crimson-500 hover:underline">Refresh</button>
+      <aside class="lg:col-span-4 rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-5 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">Recent Incidents</h2>
+          <button id="refresh-btn" type="button" class="text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-slate-200 transition">Refresh</button>
         </div>
-        <div id="incidents-list" class="space-y-2 text-xs flex-1 overflow-y-auto max-h-[420px]">
+        <div class="flex gap-2">
+          <input id="incident-search" type="search" placeholder="Filter incidents…" aria-label="Filter incidents"
+            class="flex-1 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950 px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-slate-400" />
+          <select id="incident-filter" aria-label="Filter by status"
+            class="text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950 px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-slate-400">
+            <option value="ALL">All</option>
+            <option value="AWAITING_HUMAN_APPROVAL">Awaiting approval</option>
+            <option value="COMPLETED">Completed</option>
+            <option value="ESCALATED">Escalated</option>
+            <option value="SAFETY_ABORTED">Safety aborted</option>
+          </select>
+        </div>
+        <div id="incidents-list" class="space-y-2 text-xs flex-1 overflow-y-auto max-h-[420px] pr-1">
           <div class="text-slate-500 italic">No synthetic incidents yet. Click "Trigger Incident Alert" above.</div>
         </div>
       </aside>
 
       <!-- LIVE 7-STEP EXECUTION TIMELINE -->
-      <section aria-label="Seven-Step Execution Timeline" class="lg:col-span-8 rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-4">
-        <div class="flex items-center justify-between mb-3">
+      <section aria-label="Seven-Step Execution Timeline" class="lg:col-span-8 rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-semibold text-slate-700 dark:text-slate-200">Live Seven-Step Execution Timeline</h2>
-            <p class="text-xs text-slate-500">Driven exclusively by actual backend events from <span class="mono">/api/incidents/{id}/timeline</span></p>
+            <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">Execution Timeline</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Driven exclusively by actual backend events from <code class="mono">/api/incidents/{id}/timeline</code></p>
           </div>
-          <span id="active-incident-badge" class="text-xs font-medium px-2.5 py-1 rounded bg-slate-100 dark:bg-navy-800 border border-slate-300 dark:border-slate-700">No incident selected</span>
+          <span id="active-incident-badge" class="text-xs font-medium px-2.5 py-1 rounded-md bg-slate-100 dark:bg-navy-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">No incident selected</span>
         </div>
 
-        <ol id="seven-step-list" class="grid grid-cols-1 sm:grid-cols-7 gap-2 mb-4 text-[11px]">
-          <li data-step="1" class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">1. Trigger</li>
-          <li data-step="2" class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">2. Telemetry</li>
-          <li data-step="3" class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">3. Forensics</li>
-          <li data-step="4" class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">4. Verifier</li>
-          <li data-step="5" class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">5. Approval Gate</li>
-          <li data-step="6" class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">6. Remediation</li>
-          <li data-step="7" class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">7. Report &amp; Memory</li>
+        <ol id="seven-step-list" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-xs">
+          <li data-step="1" class="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">1. Trigger</li>
+          <li data-step="2" class="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">2. Telemetry</li>
+          <li data-step="3" class="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">3. Forensics</li>
+          <li data-step="4" class="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">4. Verifier</li>
+          <li data-step="5" class="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">5. Approval Gate</li>
+          <li data-step="6" class="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">6. Remediation</li>
+          <li data-step="7" class="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">7. Report &amp; Memory</li>
         </ol>
 
-        <div id="timeline-events" class="space-y-1.5 max-h-[300px] overflow-y-auto text-xs mono">
-          <div class="text-slate-500 italic font-sans">Select or trigger an incident to inspect backend audit events.</div>
+        <div>
+          <h3 class="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">Activity &amp; Audit Feed</h3>
+          <div id="timeline-events" class="space-y-2 max-h-[320px] overflow-y-auto pr-1 text-xs">
+            <div class="text-slate-500 italic">Select or trigger an incident to inspect backend audit events.</div>
+          </div>
         </div>
       </section>
     </div>
@@ -482,23 +497,51 @@
       $('target-mode').textContent = `${target.read_only ? 'READ-ONLY' : 'WRITING'} · writes=${target.write_count}`;
 
       const listEl = $('incidents-list');
-      if (incidents.length === 0) {
-        listEl.innerHTML = '<div class="text-slate-500 italic">No synthetic incidents yet. Click "Trigger Incident Alert" above.</div>';
+    function humanizeState(st) {
+      const map = {
+        AWAITING_HUMAN_APPROVAL: 'Awaiting human approval',
+        COMPLETED: 'Completed',
+        ESCALATED: 'Escalated',
+        SAFETY_ABORTED: 'Safety aborted',
+        INVESTIGATING: 'Investigating',
+        VERIFYING: 'Verifying',
+        TRIGGERED: 'Triggered',
+      };
+      return map[st] || (st ? st.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) : 'Unknown');
+    }
+
+    function renderIncidentsList(incidents) {
+      const listEl = $('incidents-list');
+      const searchQ = ($('incident-search') && $('incident-search').value || '').trim().toLowerCase();
+      const filterSt = ($('incident-filter') && $('incident-filter').value) || 'ALL';
+
+      const filtered = [...incidents].reverse().filter((inc) => {
+        if (filterSt !== 'ALL' && inc.state !== filterSt) return false;
+        if (searchQ) {
+          const hay = `${inc.incident_id} ${inc.title} ${inc.service_id} ${inc.state}`.toLowerCase();
+          if (!hay.includes(searchQ)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="text-slate-500 italic py-4 text-center">No matching incidents.</div>';
         return;
       }
-      listEl.innerHTML = [...incidents].reverse().map((inc) => {
-        const activeCls = inc.incident_id === state.selectedIncidentId
-          ? 'border-crimson-500 bg-crimson-500/10'
-          : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-navy-800/60';
+      listEl.innerHTML = filtered.map((inc) => {
+        const isSelected = inc.incident_id === state.selectedIncidentId;
+        const activeCls = isSelected
+          ? 'bg-slate-100 dark:bg-navy-800 border-slate-300 dark:border-slate-700'
+          : 'border-slate-200/70 dark:border-slate-800/80 hover:bg-slate-50 dark:hover:bg-navy-800/40';
         return `
           <button type="button" onclick="selectIncident('${esc(inc.incident_id)}')"
-            class="w-full text-left p-2.5 rounded-lg border ${activeCls} transition">
+            class="w-full text-left p-3 rounded-lg border ${activeCls} transition focus:outline-none focus:ring-2 focus:ring-slate-400">
             <div class="flex items-center justify-between gap-2">
-              <span class="mono font-semibold">Incident</span>
-              ${statusBadge(inc.state)}
+              <span class="font-semibold text-slate-900 dark:text-slate-100 truncate">${esc(inc.service_id || 'checkout-api')}</span>
+              <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-white dark:bg-navy-950 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0">${esc(humanizeState(inc.state))}</span>
             </div>
-            <div class="text-[11px] text-slate-500 mt-1 truncate">${esc(inc.title)}</div>
-            <div class="text-[10px] mono text-slate-400 mt-0.5">${esc(inc.created_at)}</div>
+            <div class="text-xs text-slate-600 dark:text-slate-400 mt-1 truncate">${esc(inc.title)}</div>
+            <div class="text-[11px] text-slate-400 mt-1">${formatReadableTimestamp(inc.created_at)}</div>
           </button>`;
       }).join('');
     }
@@ -555,15 +598,26 @@
         el.innerHTML = '<div class="text-slate-500 italic font-sans">No audit events recorded.</div>';
         return;
       }
-      el.innerHTML = events.map((ev) => {
-        const trans = ev.from_state || ev.to_state ? ` [${ev.from_state || '—'} → ${ev.to_state || '—'}]` : '';
-        const det = ev.details && Object.keys(ev.details).length ? ` · ${JSON.stringify(ev.details)}` : '';
+      el.innerHTML = events.map((ev, idx) => {
+        const title = humanizeState(ev.event_type);
+        const trans = ev.from_state || ev.to_state ? `${humanizeState(ev.from_state || '—')} → ${humanizeState(ev.to_state || '—')}` : '';
+        const hasDetails = ev.details && Object.keys(ev.details).length > 0;
+        const rawJson = hasDetails ? JSON.stringify(ev.details, null, 2) : '';
         return `
-          <div class="p-2 rounded bg-slate-50 dark:bg-navy-950 border border-slate-200/70 dark:border-slate-800/80">
-            <span class="text-slate-400">${esc(ev.timestamp)}</span>
-            <span class="font-bold text-crimson-500 ml-1">${esc(ev.event_type)}</span>
-            <span class="text-slate-500 ml-1">(${esc(ev.actor)})</span>${esc(trans)}
-            <div class="text-[10px] text-slate-500 break-all">${esc(det)}</div>
+          <div class="p-3 rounded-lg bg-slate-50 dark:bg-navy-950 border border-slate-200/80 dark:border-slate-800/80 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-semibold text-slate-900 dark:text-slate-100">${esc(title)}</span>
+                <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-navy-800 text-slate-600 dark:text-slate-300">${esc(ev.actor)}</span>
+              </div>
+              <span class="text-[11px] text-slate-400">${formatReadableTimestamp(ev.timestamp)}</span>
+            </div>
+            ${trans ? `<div class="text-xs text-slate-600 dark:text-slate-400">${esc(trans)}</div>` : ''}
+            ${hasDetails ? `
+              <details class="pt-1">
+                <summary class="cursor-pointer text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">Technical details</summary>
+                <pre class="mono text-[11px] p-2.5 mt-1.5 rounded bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 overflow-x-auto text-slate-700 dark:text-slate-300">${esc(rawJson)}</pre>
+              </details>` : ''}
           </div>`;
       }).join('');
     }
@@ -590,7 +644,7 @@
         return;
       }
       sec.classList.remove('hidden');
-      $('appr-incident-id').textContent = report.incident.service_id || 'Current Incident';
+      $('appr-incident-id').textContent = report.incident.incident_id || '—';
       $('appr-target-service').textContent = report.proposed_action ? report.proposed_action.target_service : 'checkout-api';
       $('appr-proposed-action').textContent = report.proposed_action
         ? 'git revert affected commit (→ rollback target)'
