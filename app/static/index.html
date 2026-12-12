@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CUSTODIAN — Autonomous Incident Triage &amp; Human-Approved Remediation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            navy: { 950: '#070b14', 900: '#0c1322', 800: '#131d33', 700: '#1d2b48' },
+            crimson: { 600: '#be123c', 500: '#e11d48', 400: '#fb7185' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-navy-950 dark:text-slate-100 min-h-screen flex flex-col">
+
+  <!-- PERMANENT NON-DISMISSIBLE SIMULATION BANNER -->
+  <div id="simulation-banner" role="status" class="sticky top-0 z-50 bg-crimson-600 text-white text-xs sm:text-sm font-semibold tracking-wide px-4 py-2 text-center border-b border-crimson-400/40 shadow">
+    SIMULATION MODE — All incidents, telemetry, repositories, and remediation actions are synthetic. No production infrastructure is connected.
+  </div>
+
+  <!-- HEADER -->
+  <header class="bg-white dark:bg-navy-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-4">
+    <div class="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-crimson-600/15 border border-crimson-500/40 flex items-center justify-center text-crimson-500 font-bold mono text-lg">C</div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-xl font-bold tracking-wider">CUSTODIAN</h1>
+            <span class="text-[11px] mono uppercase px-2 py-0.5 rounded bg-slate-200 dark:bg-navy-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
+              Code Relay 5.0 · Team helloworld
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Diagnose with evidence. Remediate with approval.</p>
+        </div>
+      </div>
+
+      <!-- OPERATOR SESSION CREDENTIALS (NEVER HARDCODED IN JS) -->
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <label class="flex items-center gap-1.5 bg-slate-100 dark:bg-navy-800 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5">
+          <span class="text-slate-500 dark:text-slate-400 font-medium">Approver Key:</span>
+          <input id="approver-key-input" type="password" autocomplete="off" placeholder="X-Approver-Key"
+            class="bg-transparent focus:outline-none mono w-36 text-slate-900 dark:text-slate-100" />
+        </label>
+        <label class="flex items-center gap-1.5 bg-slate-100 dark:bg-navy-800 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5">
+          <span class="text-slate-500 dark:text-slate-400 font-medium">Admin Key:</span>
+          <input id="admin-key-input" type="password" autocomplete="off" placeholder="X-Admin-Key"
+            class="bg-transparent focus:outline-none mono w-32 text-slate-900 dark:text-slate-100" />
+        </label>
+        <button id="theme-toggle-btn" type="button"
+          class="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-navy-800 hover:bg-slate-200 dark:hover:bg-navy-700 transition">
+          Light / Dark
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1">
+
+    <!-- GLOBAL STATUS / ERROR TOAST -->
+    <div id="global-alert" class="hidden rounded-lg border px-4 py-3 text-sm flex items-center justify-between gap-3">
+      <span id="global-alert-text"></span>
+      <button type="button" onclick="hideAlert()" class="text-xs underline opacity-80 hover:opacity-100">Dismiss</button>
+    </div>
+
+    <!-- TOP CONTROL BAR -->
+    <section aria-label="Incident Control Bar" class="rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="trigger-incident-btn" type="button"
+            class="px-5 py-3 rounded-lg bg-crimson-600 hover:bg-crimson-500 disabled:opacity-50 text-white font-semibold shadow-sm transition text-left">
+            <div class="text-sm leading-tight">Trigger Incident Alert</div>
+            <div class="text-[11px] font-normal opacity-90">Simulate checkout-api HTTP 5xx spike</div>
+          </button>
+          <button id="reset-env-btn" type="button"
+            class="px-4 py-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-navy-800 hover:bg-slate-200 dark:hover:bg-navy-700 disabled:opacity-50 text-xs font-semibold transition">
+            Reset Simulated Environment
+          </button>
+        </div>
+        <div class="text-xs text-slate-500 dark:text-slate-400 space-y-0.5 lg:text-right">
+          <div><span class="font-semibold text-slate-700 dark:text-slate-300">Interfaces:</span> Simulated MCP Interfaces</div>
+          <div><span class="font-semibold text-slate-700 dark:text-slate-300">Approval Gate:</span> TrueForge-Compatible Approval Adapter (Round 1 Standalone)</div>
+        </div>
+      </div>
+
+      <!-- FAILURE DRILL CHECKBOXES -->
+      <div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Failure &amp; Recovery Drills</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+          <label class="flex items-center gap-2 p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950/60 cursor-pointer">
+            <input id="drill-logs-503" type="checkbox" class="accent-crimson-600" />
+            <span>Simulate Logs-MCP 503 Outage (Failure Recovery)</span>
+          </label>
+          <label class="flex items-center gap-2 p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950/60 cursor-pointer">
+            <input id="drill-metrics-outage" type="checkbox" class="accent-crimson-600" />
+            <span>Simulate Metrics-MCP Outage (Degraded Evidence)</span>
+          </label>
+          <label class="flex items-center gap-2 p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950/60 cursor-pointer">
+            <input id="drill-sandbox-failure" type="checkbox" class="accent-crimson-600" />
+            <span>Simulate Sandbox Verification Failure (Safety Abort)</span>
+          </label>
+          <label class="flex items-center gap-2 p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950/60 cursor-pointer">
+            <input id="drill-llm-error" type="checkbox" class="accent-crimson-600" />
+            <span>Simulate LLM Provider Error (Deterministic Fallback)</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- DASHBOARD KPIs & SERVICE STATUS -->
+    <section aria-label="Operations Dashboard" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+      <div class="rounded-lg bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-3.5">
+        <div class="text-[11px] uppercase text-slate-500">Total Incidents</div>
+        <div id="kpi-total" class="text-2xl font-bold mono mt-1">—</div>
+      </div>
+      <div class="rounded-lg bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-3.5">
+        <div class="text-[11px] uppercase text-slate-500">Active</div>
+        <div id="kpi-active" class="text-2xl font-bold mono mt-1">—</div>
+      </div>
+      <div class="rounded-lg bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-3.5">
+        <div class="text-[11px] uppercase text-amber-500">Pending Approval</div>
+        <div id="kpi-pending" class="text-2xl font-bold mono mt-1 text-amber-500">—</div>
+      </div>
+      <div class="rounded-lg bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-3.5">
+        <div class="text-[11px] uppercase text-emerald-500">Completed</div>
+        <div id="kpi-completed" class="text-2xl font-bold mono mt-1 text-emerald-500">—</div>
+      </div>
+      <div class="rounded-lg bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-3.5">
+        <div class="text-[11px] uppercase text-slate-500">Rejected / Escalated</div>
+        <div id="kpi-rejected" class="text-2xl font-bold mono mt-1">—</div>
+      </div>
+      <div class="rounded-lg bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-3.5">
+        <div class="text-[11px] uppercase text-crimson-500">Safety Aborts</div>
+        <div id="kpi-aborted" class="text-2xl font-bold mono mt-1 text-crimson-500">—</div>
+      </div>
+      <div class="rounded-lg bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-3.5 col-span-2 sm:col-span-1">
+        <div class="text-[11px] uppercase text-slate-500">checkout-api (Sim)</div>
+        <div id="target-commit" class="text-sm font-bold mono mt-1">—</div>
+        <div id="target-mode" class="text-[11px] text-slate-500 mt-0.5">—</div>
+      </div>
+    </section>
+
+    <!-- COMPULSORY HUMAN APPROVAL GATE (ONLY SHOWN WHEN BACKEND STATE == AWAITING_HUMAN_APPROVAL) -->
+    <section id="approval-gate-section" class="hidden rounded-xl border-2 border-amber-500 bg-amber-500/10 dark:bg-navy-900 p-5 shadow-lg space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+            <h2 class="text-lg font-bold tracking-wide text-amber-600 dark:text-amber-400">HUMAN APPROVAL REQUIRED</h2>
+          </div>
+          <p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+            TrueForge-Compatible Approval Adapter (Round 1 Standalone) · Simulated Operator Channel
+          </p>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="text-right">
+            <div class="text-[11px] uppercase text-slate-500 dark:text-slate-400">Approval Expires In</div>
+            <div id="approval-countdown" class="text-lg font-bold mono text-amber-600 dark:text-amber-400">—</div>
+          </div>
+          <button id="fetch-approval-btn" type="button"
+            class="px-3 py-2 rounded-lg text-xs font-semibold border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 transition">
+            Load Operator Challenge
+          </button>
+        </div>
+      </div>
+
+      <div id="approval-auth-hint" class="text-xs bg-white/70 dark:bg-navy-950/70 border border-amber-500/30 rounded p-3 text-slate-700 dark:text-slate-300">
+        Enter an authorized human <span class="mono font-semibold">X-Approver-Key</span> in the header bar above and click <strong>Load Operator Challenge</strong> to retrieve the single-use approval token. Initiators cannot self-approve.
+      </div>
+
+      <div id="approval-details-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+        <div class="p-3 rounded bg-white dark:bg-navy-950 border border-slate-200 dark:border-slate-800">
+          <div class="text-slate-500 uppercase text-[10px]">Incident ID</div>
+          <div id="appr-incident-id" class="mono font-semibold mt-1">—</div>
+        </div>
+        <div class="p-3 rounded bg-white dark:bg-navy-950 border border-slate-200 dark:border-slate-800">
+          <div class="text-slate-500 uppercase text-[10px]">Target Service</div>
+          <div id="appr-target-service" class="mono font-semibold mt-1">checkout-api</div>
+        </div>
+        <div class="p-3 rounded bg-white dark:bg-navy-950 border border-slate-200 dark:border-slate-800">
+          <div class="text-slate-500 uppercase text-[10px]">Exact Proposed Action</div>
+          <div id="appr-proposed-action" class="mono font-semibold text-crimson-500 mt-1">git revert a9f3c2d</div>
+        </div>
+        <div class="p-3 rounded bg-white dark:bg-navy-950 border border-slate-200 dark:border-slate-800 md:col-span-2">
+          <div class="text-slate-500 uppercase text-[10px]">Root-Cause Hypothesis &amp; Supporting Evidence</div>
+          <div id="appr-hypothesis" class="mt-1 text-slate-700 dark:text-slate-300">—</div>
+        </div>
+        <div class="p-3 rounded bg-white dark:bg-navy-950 border border-slate-200 dark:border-slate-800">
+          <div class="text-slate-500 uppercase text-[10px]">Verification &amp; Potential Impact</div>
+          <div id="appr-verification" class="mt-1 text-slate-700 dark:text-slate-300">—</div>
+          <div class="mt-1 text-slate-500">Impact: Restores simulated <span class="mono">checkout-api</span> from <span class="mono">a9f3c2d</span> to clean commit <span class="mono">7b1e4f0</span>.</div>
+        </div>
+      </div>
+
+      <!-- REJECTION INPUT + ACTION BUTTONS -->
+      <div class="flex flex-col md:flex-row gap-3 items-stretch md:items-end pt-2 border-t border-amber-500/30">
+        <div class="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div>
+            <label for="reject-category" class="block text-[11px] uppercase text-slate-500 mb-1">Rejection Category</label>
+            <select id="reject-category" class="w-full text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-navy-950 px-2.5 py-2">
+              <option value="PEAK_TRAFFIC_WINDOW">PEAK_TRAFFIC_WINDOW</option>
+              <option value="PREFER_ALTERNATIVE_FIX">PREFER_ALTERNATIVE_FIX</option>
+              <option value="INSUFFICIENT_EVIDENCE">INSUFFICIENT_EVIDENCE</option>
+              <option value="FALSE_POSITIVE">FALSE_POSITIVE</option>
+              <option value="OTHER">OTHER</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label for="reject-reason-input" class="block text-[11px] uppercase text-slate-500 mb-1">Rejection Reason (stored sanitized in Synthetic Memory)</label>
+            <input id="reject-reason-input" type="text" maxlength="300"
+              placeholder="e.g., Defer rollback during peak checkout window; feature-flag preferred"
+              class="w-full text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-navy-950 px-3 py-2" />
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="approve-revert-btn" type="button" disabled
+            class="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-bold tracking-wide transition">
+            APPROVE REVERT
+          </button>
+          <button id="reject-readonly-btn" type="button" disabled
+            class="px-4 py-2.5 rounded-lg bg-crimson-600 hover:bg-crimson-500 disabled:opacity-40 text-white text-xs font-bold tracking-wide transition">
+            REJECT &amp; KEEP READ-ONLY
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RECENT INCIDENTS + LIVE 7-STEP TIMELINE -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- RECENT INCIDENTS LIST -->
+      <aside class="lg:col-span-4 rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-4 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Recent Incidents</h2>
+          <button id="refresh-btn" type="button" class="text-xs text-crimson-500 hover:underline">Refresh</button>
+        </div>
+        <div id="incidents-list" class="space-y-2 text-xs flex-1 overflow-y-auto max-h-[420px]">
+          <div class="text-slate-500 italic">No synthetic incidents yet. Click "Trigger Incident Alert" above.</div>
+        </div>
+      </aside>
+
+      <!-- LIVE 7-STEP EXECUTION TIMELINE -->
+      <section aria-label="Seven-Step Execution Timeline" class="lg:col-span-8 rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Live Seven-Step Execution Timeline</h2>
+            <p class="text-[11px] text-slate-500">Driven exclusively by actual backend events from <span class="mono">/api/incidents/{id}/timeline</span></p>
+          </div>
+          <span id="active-incident-badge" class="mono text-xs px-2.5 py-1 rounded bg-slate-100 dark:bg-navy-800 border border-slate-300 dark:border-slate-700">No incident selected</span>
+        </div>
+
+        <ol id="seven-step-list" class="grid grid-cols-1 sm:grid-cols-7 gap-2 mb-4 text-[11px]">
+          <li data-step="1" class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">1. Trigger</li>
+          <li data-step="2" class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">2. Telemetry</li>
+          <li data-step="3" class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">3. Forensics</li>
+          <li data-step="4" class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">4. Verifier</li>
+          <li data-step="5" class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">5. Approval Gate</li>
+          <li data-step="6" class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">6. Remediation</li>
+          <li data-step="7" class="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950">7. Report &amp; Memory</li>
+        </ol>
+
+        <div id="timeline-events" class="space-y-1.5 max-h-[300px] overflow-y-auto text-xs mono">
+          <div class="text-slate-500 italic font-sans">Select or trigger an incident to inspect backend audit events.</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- INCIDENT REPORT — FOUR SCANNABLE BLOCKS -->
+    <section id="incident-report-section" aria-label="Incident Report" class="space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold uppercase tracking-wider">Incident Report</h2>
+        <span id="report-confidence-badge" class="text-xs mono px-2.5 py-1 rounded bg-slate-200 dark:bg-navy-800">Confidence: —</span>
+      </div>
+
+      <!-- PARTIAL EVIDENCE AMBER BANNER -->
+      <div id="partial-evidence-banner" class="hidden rounded-lg border border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300 px-4 py-3 text-xs font-semibold">
+        PARTIAL EVIDENCE — One or more Simulated MCP Interfaces degraded during investigation. Missing telemetry is explicitly listed below and was never fabricated.
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- BLOCK 1: ROOT CAUSE & EVIDENCE -->
+        <div class="rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-crimson-500">Block 1 — Root Cause &amp; Evidence</h3>
+          <div id="report-block-1" class="text-xs space-y-2 text-slate-700 dark:text-slate-300">
+            <div class="text-slate-500 italic">No incident report loaded.</div>
+          </div>
+        </div>
+
+        <!-- BLOCK 2: BLAST RADIUS & CONTEXT ENGINEERING -->
+        <div class="rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-crimson-500">Block 2 — Blast Radius &amp; Context Engineering</h3>
+          <div id="report-block-2" class="text-xs space-y-2 text-slate-700 dark:text-slate-300">
+            <div class="text-slate-500 italic">No incident report loaded.</div>
+          </div>
+        </div>
+
+        <!-- BLOCK 3: VERIFICATION & APPROVAL -->
+        <div class="rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-crimson-500">Block 3 — Verification &amp; Approval</h3>
+            <span class="text-[10px] mono text-slate-500">Allowlisted Isolated Subprocess Verifier — Railway-safe; Daytona proposed for Round 2</span>
+          </div>
+          <div id="report-block-3" class="text-xs space-y-2 text-slate-700 dark:text-slate-300">
+            <div class="text-slate-500 italic">No incident report loaded.</div>
+          </div>
+        </div>
+
+        <!-- BLOCK 4: AUDIT TRAIL & TIMINGS -->
+        <div class="rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-crimson-500">Block 4 — Audit Trail &amp; Timings</h3>
+          <div id="report-block-4" class="text-xs space-y-2 text-slate-700 dark:text-slate-300">
+            <div class="text-slate-500 italic">No incident report loaded.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BOTTOM TABS: SYNTHETIC MEMORY & OPSNOTIFY ESCALATIONS -->
+    <section aria-label="Synthetic Memory and Escalations" class="rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-4">
+      <div class="flex items-center gap-4 border-b border-slate-200 dark:border-slate-800 pb-2 mb-3">
+        <button id="tab-memory-btn" type="button" class="text-xs font-bold uppercase tracking-wider text-crimson-500 border-b-2 border-crimson-500 pb-1">
+          Synthetic Memory
+        </button>
+        <button id="tab-opsnotify-btn" type="button" class="text-xs font-bold uppercase tracking-wider text-slate-500 hover:text-slate-300 pb-1">
+          OpsNotify Escalations (Simulated)
+        </button>
+      </div>
+
+      <div id="panel-memory" class="text-xs space-y-2 overflow-x-auto">
+        <div id="memory-recovery-banner" class="hidden rounded border border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-300 px-3 py-2"></div>
+        <div id="memory-table-container" class="text-slate-500 italic">Loading Synthetic Memory…</div>
+      </div>
+
+      <div id="panel-opsnotify" class="hidden text-xs space-y-2 overflow-x-auto">
+        <div class="text-[11px] text-slate-500">Simulated MCP Interfaces: OpsNotify-MCP (zero external Slack/PagerDuty calls)</div>
+        <div id="opsnotify-table-container" class="text-slate-500 italic">Loading simulated escalations…</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-slate-200 dark:border-slate-800 px-6 py-3 text-[11px] text-slate-500 text-center">
+    CUSTODIAN · 100% Synthetic Environment · Simulated MCP Interfaces · TrueForge-Compatible Approval Adapter (Round 1 Standalone) · Synthetic Memory
+  </footer>
+
+  <script>
+    const state = {
+      selectedIncidentId: null,
+      pendingApproval: null,
+      countdownTimer: null,
+      pollTimer: null,
+      busy: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function esc(str) {
+      if (str === null || str === undefined) return '';
+      return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function showAlert(msg, kind = 'info') {
+      const el = $('global-alert');
+      const txt = $('global-alert-text');
+      const styles = {
+        error: 'border-crimson-500 bg-crimson-500/15 text-crimson-700 dark:text-crimson-300',
+        success: 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+        info: 'border-slate-400 bg-slate-500/10 text-slate-700 dark:text-slate-200',
+      };
+      el.className = `rounded-lg border px-4 py-3 text-sm flex items-center justify-between gap-3 ${styles[kind] || styles.info}`;
+      txt.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function hideAlert() { $('global-alert').classList.add('hidden'); }
+
+    function getApproverKey() { return ($('approver-key-input').value || '').trim(); }
+    function getAdminKey() { return ($('admin-key-input').value || '').trim(); }
+
+    async function apiFetch(path, opts = {}) {
+      const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+      const resp = await fetch(path, { ...opts, headers });
+      let data = null;
+      try { data = await resp.json(); } catch (_) { data = null; }
+      if (!resp.ok) {
+        const errMsg = (data && (data.detail || data.error)) ? `${data.error || 'error'}: ${data.detail || ''}` : `HTTP ${resp.status}`;
+        const err = new Error(errMsg);
+        err.status = resp.status;
+        err.data = data;
+        throw err;
+      }
+      return data;
+    }
+
+    function statusBadge(st) {
+      const map = {
+        AWAITING_HUMAN_APPROVAL: 'bg-amber-500/20 text-amber-600 dark:text-amber-300 border-amber-500/40',
+        COMPLETED: 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border-emerald-500/40',
+        ESCALATED: 'bg-slate-500/20 text-slate-600 dark:text-slate-300 border-slate-500/40',
+        SAFETY_ABORTED: 'bg-crimson-500/20 text-crimson-600 dark:text-crimson-300 border-crimson-500/40',
+      };
+      const cls = map[st] || 'bg-slate-500/15 text-slate-500 border-slate-500/30';
+      return `<span class="mono text-[10px] px-1.5 py-0.5 rounded border ${cls}">${esc(st)}</span>`;
+    }
+
+    async function refreshAll() {
+      try {
+        const [incData, targetData, memData, notifData] = await Promise.all([
+          apiFetch('/api/incidents'),
+          apiFetch('/api/target'),
+          apiFetch('/api/memory'),
+          apiFetch('/api/notifications'),
+        ]);
+        renderDashboard(incData.incidents || [], targetData);
+        renderMemory(memData);
+        renderNotifications(notifData);
+        if (state.selectedIncidentId) {
+          await refreshIncidentDetail(state.selectedIncidentId);
+        } else if ((incData.incidents || []).length > 0) {
+          const latest = incData.incidents[incData.incidents.length - 1];
+          await selectIncident(latest.incident_id);
+        }
+      } catch (err) {
+        showAlert(`Failed to reach backend: ${err.message}`, 'error');
+      }
+    }
+
+    function renderDashboard(incidents, target) {
+      const total = incidents.length;
+      const pending = incidents.filter((i) => i.state === 'AWAITING_HUMAN_APPROVAL').length;
+      const completed = incidents.filter((i) => i.state === 'COMPLETED').length;
+      const rejected = incidents.filter((i) => i.state === 'ESCALATED' || i.state === 'REJECTED').length;
+      const aborted = incidents.filter((i) => i.state === 'SAFETY_ABORTED').length;
+      const active = incidents.filter((i) => !['COMPLETED', 'ESCALATED', 'SAFETY_ABORTED'].includes(i.state)).length;
+
+      $('kpi-total').textContent = total;
+      $('kpi-active').textContent = active;
+      $('kpi-pending').textContent = pending;
+      $('kpi-completed').textContent = completed;
+      $('kpi-rejected').textContent = rejected;
+      $('kpi-aborted').textContent = aborted;
+      $('target-commit').textContent = target.deployed_commit || '—';
+      $('target-mode').textContent = `${target.read_only ? 'READ-ONLY' : 'WRITING'} · writes=${target.write_count}`;
+
+      const listEl = $('incidents-list');
+      if (incidents.length === 0) {
+        listEl.innerHTML = '<div class="text-slate-500 italic">No synthetic incidents yet. Click "Trigger Incident Alert" above.</div>';
+        return;
+      }
+      listEl.innerHTML = [...incidents].reverse().map((inc) => {
+        const activeCls = inc.incident_id === state.selectedIncidentId
+          ? 'border-crimson-500 bg-crimson-500/10'
+          : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-navy-800/60';
+        return `
+          <button type="button" onclick="selectIncident('${esc(inc.incident_id)}')"
+            class="w-full text-left p-2.5 rounded-lg border ${activeCls} transition">
+            <div class="flex items-center justify-between gap-2">
+              <span class="mono font-semibold">${esc(inc.incident_id)}</span>
+              ${statusBadge(inc.state)}
+            </div>
+            <div class="text-[11px] text-slate-500 mt-1 truncate">${esc(inc.title)}</div>
+            <div class="text-[10px] mono text-slate-400 mt-0.5">${esc(inc.created_at)}</div>
+          </button>`;
+      }).join('');
+    }
+
+    async function selectIncident(iid) {
+      state.selectedIncidentId = iid;
+      state.pendingApproval = null;
+      await refreshIncidentDetail(iid);
+    }
+
+    async function refreshIncidentDetail(iid) {
+      try {
+        const [tlData, repData] = await Promise.all([
+          apiFetch(`/api/incidents/${iid}/timeline`),
+          apiFetch(`/api/incidents/${iid}/report`),
+        ]);
+        $('active-incident-badge').textContent = `${iid} · ${repData.final_state}`;
+        renderTimeline(tlData.events || [], repData);
+        renderApprovalGate(repData);
+        renderReport(repData);
+      } catch (err) {
+        showAlert(`Error loading incident ${iid}: ${err.message}`, 'error');
+      }
+    }
+
+    function renderTimeline(events, report) {
+      const types = new Set(events.map((e) => e.event_type));
+      const st = report.final_state;
+      const stepState = {
+        1: types.has('INCIDENT_CREATED') ? 'done' : 'pending',
+        2: types.has('TELEMETRY_COMPLETED') ? 'done' : 'pending',
+        3: types.has('FORENSICS_COMPLETED') ? 'done' : 'pending',
+        4: types.has('VERIFIER_PASSED') ? 'done' : (types.has('VERIFIER_FAILED') ? 'failed' : 'pending'),
+        5: st === 'AWAITING_HUMAN_APPROVAL' ? 'active'
+            : (types.has('HUMAN_APPROVED') || types.has('HUMAN_REJECTED') || st === 'ESCALATED' ? 'done' : 'pending'),
+        6: types.has('REMEDIATION_EXECUTED') ? 'done'
+            : (st === 'SAFETY_ABORTED' ? 'failed' : (st === 'ESCALATED' ? 'skipped' : 'pending')),
+        7: ['COMPLETED', 'ESCALATED', 'SAFETY_ABORTED'].includes(st) ? 'done' : 'pending',
+      };
+      const clsMap = {
+        done: 'border-emerald-500/60 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold',
+        active: 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold',
+        failed: 'border-crimson-500 bg-crimson-500/15 text-crimson-700 dark:text-crimson-300 font-bold',
+        skipped: 'border-slate-400 bg-slate-500/10 text-slate-500',
+        pending: 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950 text-slate-400',
+      };
+      document.querySelectorAll('#seven-step-list li').forEach((li) => {
+        const s = stepState[li.dataset.step] || 'pending';
+        li.className = `p-2 rounded border ${clsMap[s]}`;
+      });
+
+      const el = $('timeline-events');
+      if (events.length === 0) {
+        el.innerHTML = '<div class="text-slate-500 italic font-sans">No audit events recorded.</div>';
+        return;
+      }
+      el.innerHTML = events.map((ev) => {
+        const trans = ev.from_state || ev.to_state ? ` [${ev.from_state || '—'} → ${ev.to_state || '—'}]` : '';
+        const det = ev.details && Object.keys(ev.details).length ? ` · ${JSON.stringify(ev.details)}` : '';
+        return `
+          <div class="p-2 rounded bg-slate-50 dark:bg-navy-950 border border-slate-200/70 dark:border-slate-800/80">
+            <span class="text-slate-400">${esc(ev.timestamp)}</span>
+            <span class="font-bold text-crimson-500 ml-1">${esc(ev.event_type)}</span>
+            <span class="text-slate-500 ml-1">(${esc(ev.actor)})</span>${esc(trans)}
+            <div class="text-[10px] text-slate-500 break-all">${esc(det)}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function updateCountdown(expiresIso) {
+      if (state.countdownTimer) clearInterval(state.countdownTimer);
+      const targetMs = Date.parse(expiresIso);
+      const tick = () => {
+        const rem = Math.max(0, Math.floor((targetMs - Date.now()) / 1000));
+        const m = Math.floor(rem / 60);
+        const s = String(rem % 60).padStart(2, '0');
+        $('approval-countdown').textContent = rem > 0 ? `${m}m ${s}s` : 'EXPIRED';
+      };
+      tick();
+      state.countdownTimer = setInterval(tick, 1000);
+    }
+
+    function renderApprovalGate(report) {
+      const sec = $('approval-gate-section');
+      if (report.final_state !== 'AWAITING_HUMAN_APPROVAL') {
+        sec.classList.add('hidden');
+        if (state.countdownTimer) clearInterval(state.countdownTimer);
+        state.pendingApproval = null;
+        return;
+      }
+      sec.classList.remove('hidden');
+      $('appr-incident-id').textContent = report.incident.incident_id;
+      $('appr-target-service').textContent = report.proposed_action ? report.proposed_action.target_service : 'checkout-api';
+      $('appr-proposed-action').textContent = report.proposed_action
+        ? `git revert ${report.proposed_action.from_commit} (→ ${report.proposed_action.to_commit})`
+        : 'git revert a9f3c2d';
+      $('appr-hypothesis').textContent = report.verification ? report.verification.hypothesis : '—';
+      $('appr-verification').textContent = report.verification_result
+        ? `${report.verification_result.verification_status} (exit=${report.verification_result.exit_code}, ${report.verification_result.duration_ms}ms)`
+        : (report.verification ? report.verification.status : '—');
+
+      const transEv = (report.audit_trail || []).find((e) => e.to_state === 'AWAITING_HUMAN_APPROVAL');
+      if (transEv && transEv.details && transEv.details.expires_at) {
+        updateCountdown(transEv.details.expires_at);
+      }
+
+      const hasToken = Boolean(state.pendingApproval && state.pendingApproval.incident_id === report.incident.incident_id);
+      $('approve-revert-btn').disabled = !hasToken || state.busy;
+      $('reject-readonly-btn').disabled = !hasToken || state.busy;
+    }
+
+    function renderReport(rep) {
+      $('report-confidence-badge').textContent = `Confidence: ${rep.confidence_level || 'NONE'}`;
+      const isPartial = (rep.missing_evidence || []).length > 0;
+      $('partial-evidence-banner').classList.toggle('hidden', !isPartial);
+
+      // BLOCK 1
+      const gitEv = (rep.evidence || []).find((e) => e.source === 'git');
+      const diffText = gitEv && gitEv.data && gitEv.data.head_diff ? gitEv.data.head_diff : '';
+      const hypsHtml = (rep.hypotheses || []).map((h) => `
+        <div class="p-2 rounded bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-slate-800">
+          <div class="font-semibold">#${h.rank} [${esc(h.confidence_classification)}] ${esc(h.related_commit || '')}</div>
+          <div>${esc(h.description)}</div>
+          <div class="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1">Supporting: ${(h.supporting_evidence || []).map(esc).join(' · ') || 'None'}</div>
+          <div class="text-[11px] text-amber-600 dark:text-amber-400">Contradicting: ${(h.contradicting_evidence || []).map(esc).join(' · ') || 'None'}</div>
+        </div>`).join('') || '<div class="text-slate-500">No hypotheses recorded.</div>';
+
+      const factsHtml = (rep.confirmed_facts || []).map((f) => `<li>${esc(f)}</li>`).join('') || '<li class="text-slate-500">None</li>';
+      const missingHtml = (rep.missing_evidence || []).map((m) => `<li class="text-amber-600 dark:text-amber-400">${esc(m)}</li>`).join('') || '<li class="text-slate-500">None</li>';
+
+      $('report-block-1').innerHTML = `
+        <div><span class="font-semibold">Confirmed Facts:</span><ul class="list-disc pl-4 mt-1 space-y-0.5">${factsHtml}</ul></div>
+        <div><span class="font-semibold">Hypotheses (never presented as confirmed facts):</span><div class="space-y-1.5 mt-1">${hypsHtml}</div></div>
+        <div><span class="font-semibold">Missing Evidence:</span><ul class="list-disc pl-4 mt-1">${missingHtml}</ul></div>
+        ${diffText ? `<div><span class="font-semibold">Synthetic Diff (a9f3c2d):</span><pre class="mono text-[10px] p-2 mt-1 rounded bg-slate-100 dark:bg-navy-950 overflow-x-auto">${esc(diffText)}</pre></div>` : ''}
+      `;
+
+      // BLOCK 2
+      const metEv = (rep.evidence || []).find((e) => e.source === 'metrics');
+      const ce = rep.context_engineering;
+      const metricsHtml = metEv && metEv.data ? `
+        <div class="grid grid-cols-2 gap-2">
+          <div class="p-2 rounded bg-slate-50 dark:bg-navy-950">Pre-deploy error ratio: <strong class="mono">${esc(metEv.data.orders_error_ratio_before_deploy)}</strong></div>
+          <div class="p-2 rounded bg-slate-50 dark:bg-navy-950">Post-deploy error ratio: <strong class="mono text-crimson-500">${esc(metEv.data.orders_error_ratio_after_deploy)}</strong></div>
+        </div>` : `<div class="p-2 rounded bg-amber-500/10 border border-amber-500/40 text-amber-700 dark:text-amber-300 font-semibold">Unavailable — Metrics-MCP failure</div>`;
+
+      const ceHtml = ce ? `
+        <div class="grid grid-cols-2 gap-2 mono text-[11px]">
+          <div class="p-2 rounded bg-slate-50 dark:bg-navy-950">Raw records: <strong>${ce.raw_record_count}</strong> (5xx: ${ce.filtered_record_count})</div>
+          <div class="p-2 rounded bg-slate-50 dark:bg-navy-950">Compression: <strong>${ce.compression_ratio}x</strong></div>
+          <div class="p-2 rounded bg-slate-50 dark:bg-navy-950">Bytes: ${ce.raw_bytes} → ${ce.summary_bytes}</div>
+          <div class="p-2 rounded bg-slate-50 dark:bg-navy-950">Estimated tokens (characters ÷ 4): ${ce.estimated_raw_tokens} → ${ce.estimated_summary_tokens}</div>
+        </div>` : `<div class="text-slate-500 italic">Log compression stats unavailable (Logs-MCP outage).</div>`;
+
+      $('report-block-2').innerHTML = `
+        <div class="flex gap-4"><span>Service: <strong class="mono">${esc(rep.incident.service_id)}</strong></span><span>Endpoint: <strong class="mono">/api/v1/orders</strong></span></div>
+        ${metricsHtml}
+        <div class="pt-1 font-semibold">Context Engineering</div>
+        ${ceHtml}
+      `;
+
+      // BLOCK 3
+      const vr = rep.verification_result;
+      $('report-block-3').innerHTML = `
+        <div class="grid grid-cols-2 gap-2 mono text-[11px]">
+          <div class="p-2 rounded bg-slate-50 dark:bg-navy-950">Verification: <strong>${esc(vr ? vr.verification_status : (rep.verification ? rep.verification.status : 'NOT_RUN'))}</strong></div>
+          <div class="p-2 rounded bg-slate-50 dark:bg-navy-950">Exit code: <strong>${vr ? vr.exit_code : '—'}</strong> · ${vr ? vr.duration_ms + 'ms' : '—'}</div>
+          <div class="p-2 rounded bg-slate-50 dark:bg-navy-950">Bug repro: <strong>${vr ? vr.reproduction_passed : '—'}</strong></div>
+          <div class="p-2 rounded bg-slate-50 dark:bg-navy-950">Rollback check: <strong>${vr ? vr.rollback_passed : '—'}</strong></div>
+          <div class="p-2 rounded bg-slate-50 dark:bg-navy-950">Human Decision: <strong>${esc(rep.human_decision)}</strong></div>
+          <div class="p-2 rounded bg-slate-50 dark:bg-navy-950">Decision Time: <strong>${esc(rep.timings.decision_at || '—')}</strong></div>
+        </div>
+        ${vr && vr.stdout ? `<div><span class="font-semibold">Subprocess stdout:</span><pre class="mono text-[10px] p-2 mt-1 rounded bg-slate-100 dark:bg-navy-950 overflow-x-auto">${esc(vr.stdout)}</pre></div>` : ''}
+        ${vr && vr.stderr ? `<div><span class="font-semibold text-crimson-500">Subprocess stderr:</span><pre class="mono text-[10px] p-2 mt-1 rounded bg-crimson-500/10 overflow-x-auto">${esc(vr.stderr)}</pre></div>` : ''}
+      `;
+
+      // BLOCK 4
+      const t = rep.timings || {};
+      const perf = (rep.actions_performed || []).map((a) => `<li>${esc(a)}</li>`).join('') || '<li class="text-slate-500">None</li>';
+      const notPerf = (rep.actions_not_performed || []).map((a) => `<li>${esc(a)}</li>`).join('') || '<li class="text-slate-500">None</li>';
+      $('report-block-4').innerHTML = `
+        <div class="grid grid-cols-3 gap-2 mono text-[11px]">
+          <div class="p-2 rounded bg-slate-50 dark:bg-navy-950">Investigation (excl. wait): <strong>${t.investigation_duration_sec ?? '—'}s</strong></div>
+          <div class="p-2 rounded bg-slate-50 dark:bg-navy-950">Approval wait: <strong>${t.approval_wait_sec ?? '—'}s</strong></div>
+          <div class="p-2 rounded bg-slate-50 dark:bg-navy-950">Total elapsed: <strong>${t.total_elapsed_sec ?? '—'}s</strong></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div><div class="font-semibold text-emerald-600 dark:text-emerald-400">Actions Performed</div><ul class="list-disc pl-4 mt-1 space-y-0.5">${perf}</ul></div>
+          <div><div class="font-semibold text-amber-600 dark:text-amber-400">Actions Not Performed</div><ul class="list-disc pl-4 mt-1 space-y-0.5">${notPerf}</ul></div>
+        </div>
+        ${rep.llm_fallback_used ? '<div class="text-[11px] text-amber-500 font-semibold">LLM fallback used: deterministic engine produced summary.</div>' : ''}
+      `;
+    }
+
+    function renderMemory(data) {
+      const rec = data.recovery;
+      const banner = $('memory-recovery-banner');
+      if (rec) {
+        banner.textContent = `Memory Recovery: quarantined ${rec.quarantined_filename} (${rec.reason}) — recovered=${rec.recovered_count}, discarded=${rec.discarded_count}`;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+      const entries = data.entries || [];
+      if (entries.length === 0) {
+        $('memory-table-container').innerHTML = '<div class="text-slate-500 italic">No synthetic Memory entries yet.</div>';
+        return;
+      }
+      $('memory-table-container').innerHTML = `
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 dark:border-slate-800 text-[10px] uppercase text-slate-500">
+              <th class="py-1.5 pr-3">Incident</th><th class="py-1.5 pr-3">Signature</th><th class="py-1.5 pr-3">Decision</th>
+              <th class="py-1.5 pr-3">Outcome</th><th class="py-1.5 pr-3">Rejection Reason</th><th class="py-1.5">UTC Timestamp</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200/60 dark:divide-slate-800/60 mono text-[11px]">
+            ${entries.map((e) => `
+              <tr>
+                <td class="py-1.5 pr-3">${esc(e.incident_id)}</td>
+                <td class="py-1.5 pr-3">${esc(e.incident_signature)}</td>
+                <td class="py-1.5 pr-3">${esc(e.human_decision)}</td>
+                <td class="py-1.5 pr-3">${esc(e.remediation_outcome)}</td>
+                <td class="py-1.5 pr-3 font-sans">${esc(e.rejection_reason || '—')}</td>
+                <td class="py-1.5">${esc(e.timestamp_utc)}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>`;
+    }
+
+    function renderNotifications(data) {
+      const items = data.notifications || [];
+      if (items.length === 0) {
+        $('opsnotify-table-container').innerHTML = '<div class="text-slate-500 italic">No simulated escalations sent yet.</div>';
+        return;
+      }
+      $('opsnotify-table-container').innerHTML = `
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 dark:border-slate-800 text-[10px] uppercase text-slate-500">
+              <th class="py-1.5 pr-3">Incident</th><th class="py-1.5 pr-3">Trigger</th><th class="py-1.5 pr-3">Status</th>
+              <th class="py-1.5 pr-3">Reason</th><th class="py-1.5">UTC Timestamp</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200/60 dark:divide-slate-800/60 mono text-[11px]">
+            ${items.map((n) => `
+              <tr>
+                <td class="py-1.5 pr-3">${esc(n.incident_id)}</td>
+                <td class="py-1.5 pr-3 font-bold text-amber-500">${esc(n.trigger)}</td>
+                <td class="py-1.5 pr-3">${esc(n.status)}</td>
+                <td class="py-1.5 pr-3 font-sans">${esc(n.reason)}</td>
+                <td class="py-1.5">${esc(n.timestamp)}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>`;
+    }
+
+    // --------------------------------------------------------- actions
+    $('trigger-incident-btn').addEventListener('click', async () => {
+      if (state.busy) return;
+      state.busy = true;
+      $('trigger-incident-btn').disabled = true;
+      hideAlert();
+      try {
+        const payload = {
+          scenario_id: 'checkout_5xx',
+          simulate_logs_503: $('drill-logs-503').checked,
+          simulate_metrics_outage: $('drill-metrics-outage').checked,
+          simulate_sandbox_failure: $('drill-sandbox-failure').checked,
+          simulate_llm_error: $('drill-llm-error').checked,
+        };
+        const res = await apiFetch('/api/triage', { method: 'POST', body: JSON.stringify(payload) });
+        state.selectedIncidentId = res.incident.incident_id;
+        state.pendingApproval = null;
+        showAlert(`Triggered ${res.incident.incident_id} — current state: ${res.incident.state}`, 'success');
+        await refreshAll();
+      } catch (err) {
+        showAlert(`Triage failed: ${err.message}`, 'error');
+      } finally {
+        state.busy = false;
+        $('trigger-incident-btn').disabled = false;
+      }
+    });
+
+    $('fetch-approval-btn').addEventListener('click', async () => {
+      if (!state.selectedIncidentId) return;
+      const key = getApproverKey();
+      if (!key) {
+        showAlert('Enter an authorized X-Approver-Key in the top bar first.', 'error');
+        return;
+      }
+      try {
+        const req = await apiFetch(`/api/approvals/${state.selectedIncidentId}`, {
+          headers: { 'X-Approver-Key': key },
+        });
+        state.pendingApproval = req;
+        updateCountdown(req.expires_at);
+        $('approve-revert-btn').disabled = false;
+        $('reject-readonly-btn').disabled = false;
+        showAlert(`Operator challenge loaded for ${req.incident_id}. Single-use token ready.`, 'success');
+      } catch (err) {
+        showAlert(`Could not load operator challenge: ${err.message}`, 'error');
+      }
+    });
+
+    $('approve-revert-btn').addEventListener('click', async () => {
+      if (state.busy || !state.pendingApproval) return;
+      const key = getApproverKey();
+      if (!key) { showAlert('Approver key required.', 'error'); return; }
+      state.busy = true;
+      $('approve-revert-btn').disabled = true;
+      $('reject-readonly-btn').disabled = true;
+      try {
+        const req = state.pendingApproval;
+        const body = {
+          incident_id: req.incident_id,
+          proposed_action: req.proposed_action,
+          target_service: req.target_service,
+          approval_token: req.approval_token,
+        };
+        const rep = await apiFetch(`/api/incidents/${req.incident_id}/approve`, {
+          method: 'POST',
+          headers: { 'X-Approver-Key': key },
+          body: JSON.stringify(body),
+        });
+        state.pendingApproval = null;
+        showAlert(`Approved & executed simulated revert for ${rep.incident.incident_id} (${rep.final_state}).`, 'success');
+        await refreshAll();
+      } catch (err) {
+        showAlert(`Approval rejected by backend: ${err.message}`, 'error');
+        await refreshAll();
+      } finally {
+        state.busy = false;
+      }
+    });
+
+    $('reject-readonly-btn').addEventListener('click', async () => {
+      if (state.busy || !state.pendingApproval) return;
+      const key = getApproverKey();
+      const reason = ($('reject-reason-input').value || '').trim() || 'Operator rejected proposed rollback';
+      const category = $('reject-category').value;
+      if (!key) { showAlert('Approver key required.', 'error'); return; }
+      state.busy = true;
+      $('approve-revert-btn').disabled = true;
+      $('reject-readonly-btn').disabled = true;
+      try {
+        const req = state.pendingApproval;
+        const body = {
+          incident_id: req.incident_id,
+          proposed_action: req.proposed_action,
+          target_service: req.target_service,
+          approval_token: req.approval_token,
+          category,
+          reason,
+        };
+        const rep = await apiFetch(`/api/incidents/${req.incident_id}/reject`, {
+          method: 'POST',
+          headers: { 'X-Approver-Key': key },
+          body: JSON.stringify(body),
+        });
+        state.pendingApproval = null;
+        showAlert(`Rejected ${rep.incident.incident_id}; simulated target kept READ-ONLY and escalated.`, 'info');
+        await refreshAll();
+      } catch (err) {
+        showAlert(`Rejection failed: ${err.message}`, 'error');
+        $('approve-revert-btn').disabled = false;
+        $('reject-readonly-btn').disabled = false;
+      } finally {
+        state.busy = false;
+      }
+    });
+
+    $('reset-env-btn').addEventListener('click', async () => {
+      const key = getAdminKey();
+      if (!key) {
+        showAlert('Enter an authorized X-Admin-Key in the top bar to reset synthetic state.', 'error');
+        return;
+      }
+      try {
+        const res = await apiFetch('/api/reset', { method: 'POST', headers: { 'X-Admin-Key': key } });
+        state.selectedIncidentId = null;
+        state.pendingApproval = null;
+        $('approval-gate-section').classList.add('hidden');
+        showAlert(`Synthetic state reset (incidents=${res.incidents_cleared}, memory=${res.memory_removed}, notifications=${res.notifications_removed}).`, 'info');
+        await refreshAll();
+      } catch (err) {
+        showAlert(`Reset failed: ${err.message}`, 'error');
+      }
+    });
+
+    $('refresh-btn').addEventListener('click', refreshAll);
+
+    $('tab-memory-btn').addEventListener('click', () => {
+      $('panel-memory').classList.remove('hidden');
+      $('panel-opsnotify').classList.add('hidden');
+      $('tab-memory-btn').className = 'text-xs font-bold uppercase tracking-wider text-crimson-500 border-b-2 border-crimson-500 pb-1';
+      $('tab-opsnotify-btn').className = 'text-xs font-bold uppercase tracking-wider text-slate-500 hover:text-slate-300 pb-1';
+    });
+
+    $('tab-opsnotify-btn').addEventListener('click', () => {
+      $('panel-opsnotify').classList.remove('hidden');
+      $('panel-memory').classList.add('hidden');
+      $('tab-opsnotify-btn').className = 'text-xs font-bold uppercase tracking-wider text-crimson-500 border-b-2 border-crimson-500 pb-1';
+      $('tab-memory-btn').className = 'text-xs font-bold uppercase tracking-wider text-slate-500 hover:text-slate-300 pb-1';
+    });
+
+    $('theme-toggle-btn').addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+    });
+
+    // Restore session keys (tab-scoped only; never hardcoded).
+    $('approver-key-input').value = sessionStorage.getItem('custodian_approver_key') || '';
+    $('admin-key-input').value = sessionStorage.getItem('custodian_admin_key') || '';
+    $('approver-key-input').addEventListener('input', (e) => sessionStorage.setItem('custodian_approver_key', e.target.value));
+    $('admin-key-input').addEventListener('input', (e) => sessionStorage.setItem('custodian_admin_key', e.target.value));
+
+    refreshAll();
+    state.pollTimer = setInterval(() => {
+      if (!state.busy && state.selectedIncidentId) refreshAll();
+    }, 4000);
+  </script>
+</body>
+</html>

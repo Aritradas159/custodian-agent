@@ -1,0 +1,27 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Runtime synthetic state
+data/
+*.lock
+*.tmp
+*.corrupt-*
+
+# Generated synthetic scenario output
+synthetic_data/out/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
