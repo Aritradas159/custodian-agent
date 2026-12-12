@@ -190,7 +190,7 @@
         </div>
         <div class="p-3 rounded bg-white dark:bg-navy-950 border border-slate-200 dark:border-slate-800">
           <div class="text-slate-500 uppercase text-[10px]">Exact Proposed Action</div>
-          <div id="appr-proposed-action" class="mono font-semibold text-crimson-500 mt-1">git revert a9f3c2d</div>
+          <div id="appr-proposed-action" class="mono font-semibold text-crimson-500 mt-1">git revert affected commit</div>
         </div>
         <div class="p-3 rounded bg-white dark:bg-navy-950 border border-slate-200 dark:border-slate-800 md:col-span-2">
           <div class="text-slate-500 uppercase text-[10px]">Root-Cause Hypothesis &amp; Supporting Evidence</div>
@@ -199,7 +199,7 @@
         <div class="p-3 rounded bg-white dark:bg-navy-950 border border-slate-200 dark:border-slate-800">
           <div class="text-slate-500 uppercase text-[10px]">Verification &amp; Potential Impact</div>
           <div id="appr-verification" class="mt-1 text-slate-700 dark:text-slate-300">—</div>
-          <div class="mt-1 text-slate-500">Impact: Restores simulated <span class="mono">checkout-api</span> from <span class="mono">a9f3c2d</span> to clean commit <span class="mono">7b1e4f0</span>.</div>
+          <div class="mt-1 text-slate-500">Impact: Restores simulated <span class="mono">checkout-api</span> from <span class="mono">affected commit</span> to <span class="mono">rollback target</span>.</div>
         </div>
       </div>
 
@@ -464,7 +464,7 @@
           <button type="button" onclick="selectIncident('${esc(inc.incident_id)}')"
             class="w-full text-left p-2.5 rounded-lg border ${activeCls} transition">
             <div class="flex items-center justify-between gap-2">
-              <span class="mono font-semibold">${esc(inc.incident_id)}</span>
+              <span class="mono font-semibold">Incident</span>
               ${statusBadge(inc.state)}
             </div>
             <div class="text-[11px] text-slate-500 mt-1 truncate">${esc(inc.title)}</div>
@@ -560,12 +560,12 @@
         return;
       }
       sec.classList.remove('hidden');
-      $('appr-incident-id').textContent = report.incident.incident_id;
+      $('appr-incident-id').textContent = report.incident.service_id || 'Current Incident';
       $('appr-target-service').textContent = report.proposed_action ? report.proposed_action.target_service : 'checkout-api';
       $('appr-proposed-action').textContent = report.proposed_action
-        ? `git revert ${report.proposed_action.from_commit} (→ ${report.proposed_action.to_commit})`
-        : 'git revert a9f3c2d';
-      $('appr-hypothesis').textContent = report.verification ? report.verification.hypothesis : '—';
+        ? 'git revert affected commit (→ rollback target)'
+        : 'git revert affected commit';
+      $('appr-hypothesis').textContent = report.verification ? sanitizeDisplayText(report.verification.hypothesis, report) : '—';
       $('appr-verification').textContent = report.verification_result
         ? `${report.verification_result.verification_status} (exit=${report.verification_result.exit_code}, ${report.verification_result.duration_ms}ms)`
         : (report.verification ? report.verification.status : '—');
@@ -580,6 +580,42 @@
       $('reject-readonly-btn').disabled = !hasToken || state.busy;
     }
 
+    function sanitizeDisplayText(text, report) {
+      if (text == null) return '';
+      let s = String(text);
+
+      const fromCommit = report && report.proposed_action && report.proposed_action.from_commit;
+      const toCommit = report && report.proposed_action && report.proposed_action.to_commit;
+
+      if (toCommit) {
+        const escapedTo = toCommit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        s = s.replace(new RegExp(`rollback target is ${escapedTo}`, 'gi'), 'rollback target is recorded');
+        s = s.replace(new RegExp(`to ${escapedTo}`, 'gi'), 'to the rollback target');
+        s = s.replace(new RegExp(`rollback ${escapedTo}`, 'gi'), 'rollback target');
+        s = s.replace(new RegExp(`\\b${escapedTo}\\b`, 'g'), 'rollback target');
+      }
+      if (fromCommit) {
+        const escapedFrom = fromCommit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        s = s.replace(new RegExp(`\\bCommit ${escapedFrom}\\b`, 'g'), 'Affected commit');
+        s = s.replace(new RegExp(`\\bcommit ${escapedFrom}\\b`, 'g'), 'affected commit');
+        s = s.replace(new RegExp(`\\b${escapedFrom}\\b`, 'g'), 'affected commit');
+      }
+
+      // Dynamic fallback for any commit IDs (7-40 hex chars) and incident IDs (INC-...)
+      s = s.replace(/\brollback target is [0-9a-f]{7,40}\b/gi, 'rollback target is recorded');
+      s = s.replace(/\bvalidated rollback [0-9a-f]{7,40}\b/gi, 'validated rollback target');
+      s = s.replace(/\bCommit [0-9a-f]{7,40}\b/g, 'Affected commit');
+      s = s.replace(/\bcommit [0-9a-f]{7,40}\b/g, 'affected commit');
+      s = s.replace(/\b[0-9a-f]{7,40}\b/g, 'affected commit');
+
+      s = s.replace(/\bon INC-[A-Za-z0-9_-]+\b/g, 'on a prior incident');
+      s = s.replace(/\bINC-[A-Za-z0-9_-]+\b/g, 'prior incident');
+
+      // Clean up any awkward spacing or empty brackets
+      s = s.replace(/\(\s*\)/g, '').replace(/\s{2,}/g, ' ').trim();
+      return s;
+    }
+
     function renderReport(rep) {
       $('report-confidence-badge').textContent = `Confidence: ${rep.confidence_level || 'NONE'}`;
       const isPartial = (rep.missing_evidence || []).length > 0;
@@ -590,20 +626,20 @@
       const diffText = gitEv && gitEv.data && gitEv.data.head_diff ? gitEv.data.head_diff : '';
       const hypsHtml = (rep.hypotheses || []).map((h) => `
         <div class="p-2 rounded bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-slate-800">
-          <div class="font-semibold">#${h.rank} [${esc(h.confidence_classification)}] ${esc(h.related_commit || '')}</div>
-          <div>${esc(h.description)}</div>
-          <div class="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1">Supporting: ${(h.supporting_evidence || []).map(esc).join(' · ') || 'None'}</div>
-          <div class="text-[11px] text-amber-600 dark:text-amber-400">Contradicting: ${(h.contradicting_evidence || []).map(esc).join(' · ') || 'None'}</div>
+          <div class="font-semibold">#${h.rank} [${esc(h.confidence_classification)}]</div>
+          <div>${esc(sanitizeDisplayText(h.description, rep))}</div>
+          <div class="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1">Supporting: ${(h.supporting_evidence || []).map((e) => esc(sanitizeDisplayText(e, rep))).join(' · ') || 'None'}</div>
+          <div class="text-[11px] text-amber-600 dark:text-amber-400">Contradicting: ${(h.contradicting_evidence || []).map((e) => esc(sanitizeDisplayText(e, rep))).join(' · ') || 'None'}</div>
         </div>`).join('') || '<div class="text-slate-500">No hypotheses recorded.</div>';
 
-      const factsHtml = (rep.confirmed_facts || []).map((f) => `<li>${esc(f)}</li>`).join('') || '<li class="text-slate-500">None</li>';
-      const missingHtml = (rep.missing_evidence || []).map((m) => `<li class="text-amber-600 dark:text-amber-400">${esc(m)}</li>`).join('') || '<li class="text-slate-500">None</li>';
+      const factsHtml = (rep.confirmed_facts || []).map((f) => `<li>${esc(sanitizeDisplayText(f, rep))}</li>`).join('') || '<li class="text-slate-500">None</li>';
+      const missingHtml = (rep.missing_evidence || []).map((m) => `<li class="text-amber-600 dark:text-amber-400">${esc(sanitizeDisplayText(m, rep))}</li>`).join('') || '<li class="text-slate-500">None</li>';
 
       $('report-block-1').innerHTML = `
         <div><span class="font-semibold">Confirmed Facts:</span><ul class="list-disc pl-4 mt-1 space-y-0.5">${factsHtml}</ul></div>
-        <div><span class="font-semibold">Hypotheses (never presented as confirmed facts):</span><div class="space-y-1.5 mt-1">${hypsHtml}</div></div>
+        <div><span class="font-semibold">Hypotheses:</span><div class="space-y-1.5 mt-1">${hypsHtml}</div></div>
         <div><span class="font-semibold">Missing Evidence:</span><ul class="list-disc pl-4 mt-1">${missingHtml}</ul></div>
-        ${diffText ? `<div><span class="font-semibold">Synthetic Diff (a9f3c2d):</span><pre class="mono text-[10px] p-2 mt-1 rounded bg-slate-100 dark:bg-navy-950 overflow-x-auto">${esc(diffText)}</pre></div>` : ''}
+        ${diffText ? `<div><span class="font-semibold">Synthetic Diff (affected commit):</span><pre class="mono text-[10px] p-2 mt-1 rounded bg-slate-100 dark:bg-navy-950 overflow-x-auto">${esc(sanitizeDisplayText(diffText, rep))}</pre></div>` : ''}
       `;
 
       // BLOCK 2
@@ -688,7 +724,7 @@
           <tbody class="divide-y divide-slate-200/60 dark:divide-slate-800/60 mono text-[11px]">
             ${entries.map((e) => `
               <tr>
-                <td class="py-1.5 pr-3">${esc(e.incident_id)}</td>
+                <td class="py-1.5 pr-3">Current</td>
                 <td class="py-1.5 pr-3">${esc(e.incident_signature)}</td>
                 <td class="py-1.5 pr-3">${esc(e.human_decision)}</td>
                 <td class="py-1.5 pr-3">${esc(e.remediation_outcome)}</td>
@@ -716,7 +752,7 @@
           <tbody class="divide-y divide-slate-200/60 dark:divide-slate-800/60 mono text-[11px]">
             ${items.map((n) => `
               <tr>
-                <td class="py-1.5 pr-3">${esc(n.incident_id)}</td>
+                <td class="py-1.5 pr-3">Current</td>
                 <td class="py-1.5 pr-3 font-bold text-amber-500">${esc(n.trigger)}</td>
                 <td class="py-1.5 pr-3">${esc(n.status)}</td>
                 <td class="py-1.5 pr-3 font-sans">${esc(n.reason)}</td>
@@ -743,7 +779,7 @@
         const res = await apiFetch('/api/triage', { method: 'POST', body: JSON.stringify(payload) });
         state.selectedIncidentId = res.incident.incident_id;
         state.pendingApproval = null;
-        showAlert(`Triggered ${res.incident.incident_id} — current state: ${res.incident.state}`, 'success');
+        showAlert(`Triggered incident — current state: ${res.incident.state}`, 'success');
         await refreshAll();
       } catch (err) {
         showAlert(`Triage failed: ${err.message}`, 'error');
@@ -768,7 +804,7 @@
         updateCountdown(req.expires_at);
         $('approve-revert-btn').disabled = false;
         $('reject-readonly-btn').disabled = false;
-        showAlert(`Operator challenge loaded for ${req.incident_id}. Single-use token ready.`, 'success');
+        showAlert(`Operator challenge loaded. Single-use token ready.`, 'success');
       } catch (err) {
         showAlert(`Could not load operator challenge: ${err.message}`, 'error');
       }
@@ -795,7 +831,7 @@
           body: JSON.stringify(body),
         });
         state.pendingApproval = null;
-        showAlert(`Approved & executed simulated revert for ${rep.incident.incident_id} (${rep.final_state}).`, 'success');
+        showAlert(`Approved & executed simulated revert (${rep.final_state}).`, 'success');
         await refreshAll();
       } catch (err) {
         showAlert(`Approval rejected by backend: ${err.message}`, 'error');
@@ -830,7 +866,7 @@
           body: JSON.stringify(body),
         });
         state.pendingApproval = null;
-        showAlert(`Rejected ${rep.incident.incident_id}; simulated target kept READ-ONLY and escalated.`, 'info');
+        showAlert(`Rejected; simulated target kept READ-ONLY and escalated.`, 'info');
         await refreshAll();
       } catch (err) {
         showAlert(`Rejection failed: ${err.message}`, 'error');
