@@ -1,176 +1,604 @@
-# CUSTODIAN — Autonomous Incident Triage and Human-Approved Remediation Agent
+# CUSTODIAN
+### Autonomous Incident Triage and Human-Approved Remediation Agent
 
-> **Diagnose with evidence. Remediate with approval.**
+**Diagnose with evidence. Remediate with approval.**
 
-**Hackathon:** Code Relay 5.0, IIT Bhubaneswar  
-**Track:** Web2 — Agentic AI × TrueFoundry | **Sub-track:** 04 — Incident Response Agent  
-**Team:** `helloworld`
+![Python](https://img.shields.io/badge/Python-3.12%2B-blue)
+![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688)
+![Agentic AI](https://img.shields.io/badge/AI-Agentic%20AI-purple)
+![Status](https://img.shields.io/badge/Status-Round%201%20Prototype-orange)
+![Environment](https://img.shields.io/badge/Environment-100%25%20Synthetic-red)
 
-> **SIMULATION MODE NOTICE:** This Round 1 prototype runs 100% against synthetic logs, synthetic metrics, a simulated Git repository, and synthetic Memory. Zero real production systems, zero real GitHub calls, zero real credentials, and zero PII are used.
-
----
-
-## A. Project Overview
-
-**Custodian** is an incident-response agent built to compress noisy 5xx outages into verified, evidence-backed root-cause reports while enforcing a **hard, deterministic human-approval boundary** before any remediation executes.
-
----
-
-## B. Problem & Solution
-
-During high-severity outages (such as a `/api/v1/orders` 5xx spike on `checkout-api`), on-call engineers waste critical minutes sifting through thousands of log lines, correlating recent deploys, checking whether a prior rollback was rejected, and verifying whether a rollback is safe.
-
-Custodian solves this through a deterministic 7-step workflow:
-1. **Specialist Sub-Agents collaborate** across telemetry compression, commit forensics + Memory recall, and executable rollback verification.
-2. **Compulsory Human Approval Gate** hard-pauses every verified incident at `AWAITING_HUMAN_APPROVAL` with single-use SHA-256 hashed tokens, initiator/approver separation, 600-second automatic expiry, and execution-time policy revalidation.
-3. **Resilient Failure Recovery** degrades gracefully on `Logs-MCP` 503s (2 bounded retries), refuses to fabricate missing `Metrics-MCP` data, aborts safely (`SAFETY_ABORTED`) on sandbox failures or dual outages, and escalates via `OpsNotify-MCP`.
-4. **Full Auditability** records every state transition, loaded `SKILL.md`, `ToolGuard` check, approval decision, and exact backend UTC timing.
+**Hackathon:** Code Relay 5.0 — IIT Bhubaneswar  
+**Track:** Web2 — Agentic AI × TrueFoundry  
+**Sub-track:** 04 — Incident Response Agent  
+**Team:** helloworld
 
 ---
 
-## C. Architecture Diagram
+> [!IMPORTANT]
+> **SIMULATION MODE**
+>
+> This Round 1 prototype operates entirely in a synthetic environment. All logs, metrics, repository history, incidents, and remediation actions are simulated.
+>
+> No production infrastructure, real GitHub repositories, real cloud credentials, or personally identifiable information are used.
+
+---
+
+## 1. Overview
+
+Custodian is an autonomous incident-response agent designed to investigate software incidents, identify probable root causes, verify potential remediation actions, and generate evidence-backed incident reports.
+
+It transforms noisy incident telemetry into structured, actionable intelligence through a coordinated workflow involving specialist sub-agents.
+
+Unlike fully autonomous remediation systems, Custodian enforces a deterministic human-approval boundary before executing any simulated remediation.
+
+**Its central principle is simple:**
+
+- Investigate autonomously.
+- Verify using evidence.
+- Request human approval.
+- Remediate only when authorised.
+- Record every important decision.
+
+---
+
+## 2. The Problem
+
+During a high-severity production incident, such as a sudden HTTP 5xx spike affecting `checkout-api`, engineers must:
+
+- Analyse thousands of log records.
+- Correlate errors with service metrics.
+- Investigate recent code changes and deployments.
+- Recall previous incidents and rejected remediation attempts.
+- Determine whether a rollback is safe.
+- Communicate findings and document the response.
+
+These activities consume valuable time during critical incidents.
+
+Custodian addresses this problem by coordinating specialised agents to perform investigation, evidence correlation, verification, and reporting through a single workflow.
+
+---
+
+## 3. How Custodian Works
+
+Custodian follows a deterministic seven-step incident-response workflow.
+
+| Step | Component | Responsibility |
+|---|---|---|
+| 1 | Incident Trigger | Receives and creates a synthetic incident |
+| 2 | Telemetry Sub-Agent | Analyses logs, metrics, and error patterns |
+| 3 | Forensics Sub-Agent | Correlates commits, deployment history, and Memory |
+| 4 | Verification Sub-Agent | Reproduces the issue and validates the rollback target |
+| 5 | Human Approval Gate | Pauses execution until an authorised operator decides |
+| 6 | Simulated Remediation | Executes the approved simulated rollback |
+| 7 | Report & Memory | Generates the incident report and records the outcome |
+
+### Architecture
 
 ```mermaid
 flowchart TD
-    UI["FastAPI Web UI (GET /)"] -->|POST /api/triage| ORCH["7-Step Orchestrator"]
-    ORCH --> S1["1. Incident Trigger & State Machine"]
-    S1 --> S2["2. Telemetry Sub-Agent\n(log-anomaly-extractor)"]
-    S2 --> S3["3. Forensics Sub-Agent\n(commit-blast-correlator)"]
-    S3 --> S4["4. Verification Sub-Agent\n(sandbox-rollback-verifier)"]
+    A[Incident Alert] --> B[Custodian Orchestrator]
 
-    S2 -.->|via ToolGuard| LOGS["Simulated MCP: Logs-MCP"]
-    S2 -.->|via ToolGuard| MET["Simulated MCP: Metrics-MCP"]
-    S3 -.->|via ToolGuard| GIT["Simulated MCP: GitHub-MCP"]
-    S3 -.->|via ToolGuard| MEM["Synthetic Memory (JSON)"]
-    S4 -.->|via ToolGuard| SUB["Allowlisted Isolated Subprocess Verifier"]
+    B --> C[Telemetry Sub-Agent]
+    C --> D[Logs-MCP]
+    C --> E[Metrics-MCP]
 
-    S4 -->|Verification FAILED| ABORT["SAFETY_ABORTED"]
-    ABORT --> OPS["Simulated MCP: OpsNotify-MCP"]
+    B --> F[Forensics Sub-Agent]
+    F --> G[Simulated GitHub-MCP]
+    F --> H[Synthetic Memory]
 
-    S4 -->|Verification PASSED| GATE["5. Compulsory Human Approval Gate\nTrueForge-Compatible Approval Adapter\n(Round 1 Standalone)"]
-    GATE -->|Approved by distinct human| S6["6. Controlled Remediation\n(Single-Use + Global Target Lock)"]
-    GATE -->|Rejected or 600s Timeout| ESC["ESCALATED (Target Read-Only)"]
-    ESC --> OPS
-    ESC --> MEM
+    B --> I[Verification Sub-Agent]
+    I --> J[Allowlisted Subprocess Verifier]
 
-    S6 --> S7["7. Final 4-Block Report & Memory Update"]
-    S7 --> MEM
-    S1 <--> DB["SQLite State Store (Optional /data volume)"]
+    D --> K[Evidence Correlation]
+    E --> K
+    G --> K
+    H --> K
+    J --> K
+
+    K --> L{Human Approval Gate}
+
+    L -->|Approved| M[ToolGuard Policy Validation]
+    M --> N[Simulated Remediation]
+    N --> O[Incident Report and Memory]
+
+    L -->|Rejected| P[Read-Only Outcome]
+    J -->|Verification Failure| Q[Safety Abort]
+
+    P --> O
+    Q --> O
 ```
 
 ---
 
-## D. TrueForge Capability Mapping
+## 4. Core Capabilities
 
-| Capability | Round 1 Standalone Implementation | Genuine Hosted TrueForge? | Proposed Round 2 Integration |
-|---|---|---|---|
-| **1. Tool Approval** | `TrueForge-Compatible Approval Adapter (Round 1 Standalone)` (`app/approval_adapter.py` + `app/state_machine.py`) | No (standalone adapter) | Hosted TrueForge Tool Approval harness + production RBAC/SSO |
-| **2. Sub-Agents** | 3 typed Python sub-agents (`telemetry.py`, `forensics.py`, `verifier.py`) orchestrated sequentially | No (local Python) | Managed TrueForge sub-agent runtime with distributed tracing |
-| **3. Memory** | Atomic `Synthetic Memory` JSON store (`app/memory_store.py`) with strict allowlist & corruption salvage | No (local file/volume) | TrueForge managed memory store with same zero-PII schema |
-| **4. Context Engineering** | Real measured byte/ratio compression on 2,500 logs + `chars // 4` token estimates | No (local measurement) | TrueForge context-window telemetry & live tokenizer metrics |
-| **5. MCP Tools & Skills** | `Simulated MCP Interfaces` (`Logs-MCP`, `Metrics-MCP`, `GitHub-MCP`, `OpsNotify-MCP`), `ToolGuard`, 3 runtime-loaded `skills/*/SKILL.md` | No (simulated MCPs) | Live read-only observability, GitHub, and PagerDuty/Slack MCP servers |
-| **6. Sandboxed Code Execution** | `Allowlisted Isolated Subprocess Verifier — Railway-safe; Daytona proposed for Round 2` | No (subprocess only) | Ephemeral Daytona container/VM sandbox (network-disabled) |
+### Specialist Sub-Agents
 
-See [docs/trueforge_integration.md](docs/trueforge_integration.md) and [docs/frontend_backend_mapping.md](docs/frontend_backend_mapping.md) for full details.
+Three specialised Python sub-agents collaborate during incident investigation.
+
+**Telemetry Sub-Agent**
+- Analyses synthetic log records.
+- Identifies error patterns and anomalies.
+- Correlates log evidence with metrics.
+- Compresses noisy telemetry into relevant context.
+
+**Forensics Sub-Agent**
+- Examines simulated repository history.
+- Identifies potentially problematic commits.
+- Correlates code changes with incident evidence.
+- Retrieves relevant historical decisions from synthetic Memory.
+
+**Verification Sub-Agent**
+- Reproduces the suspected bug.
+- Validates the proposed rollback target.
+- Uses an allowlisted isolated subprocess.
+- Reports verification results before approval.
+
+### Human Approval Gate
+
+Custodian does not automatically execute remediation after identifying a probable root cause.
+
+Every verified incident pauses at:
+
+`AWAITING_HUMAN_APPROVAL`
+
+The approval mechanism includes:
+
+- Single-use SHA-256-hashed approval tokens.
+- Initiator and approver separation.
+- A configurable approval timeout (600 seconds by default).
+- Execution-time policy revalidation.
+- Cross-incident target execution locking.
+- Rejection and expiry handling.
+
+### Failure Recovery
+
+Custodian includes controlled failure-handling mechanisms:
+
+| Failure | Expected behaviour |
+|---|---|
+| Logs-MCP 503 | Two bounded retries |
+| Missing Metrics-MCP data | No fabricated metric evidence |
+| Simultaneous telemetry outages | Safe abort |
+| Verification failure | `SAFETY_ABORTED` |
+| Human rejection | Remediation prevented |
+| Approval expiry | Approval cannot be executed |
+| LLM failure | Deterministic fallback |
+
+Failure outcomes are recorded and can trigger simulated OpsNotify-MCP escalation.
+
+### Auditability
+
+The system records:
+
+- Incident state transitions.
+- Sub-agent execution events.
+- Runtime-loaded Skills.
+- ToolGuard checks.
+- Approval decisions.
+- Verification results.
+- Backend UTC timestamps.
+- Remediation outcomes.
 
 ---
 
-## E. Quickstart
+## 5. TrueForge Capability Mapping
+
+The Round 1 prototype implements standalone equivalents of the required capabilities. It does not claim to be a live hosted TrueForge integration.
+
+| Capability | Round 1 Implementation | Hosted TrueForge Integration |
+|---|---|---|
+| Tool Approval | Standalone approval adapter with policy checks | Not integrated |
+| Sub-Agents | Three typed Python sub-agents | Not integrated |
+| Memory | Synthetic JSON Memory store | Not integrated |
+| Context Engineering | Measured byte compression and estimated token counts | Not integrated |
+| MCP Tools & Skills | Simulated MCP interfaces and three runtime-loaded Skills | Not integrated |
+| Sandboxed Code Execution | Allowlisted isolated subprocess verifier | Not integrated |
+
+### Proposed Round 2 Integration
+
+- Hosted TrueForge Tool Approval with production-grade identity and access management.
+- Managed TrueForge sub-agent runtime.
+- Managed persistent Memory.
+- Live context-window and tokenizer measurements.
+- Read-only observability and repository MCP servers.
+- Daytona-based ephemeral execution sandboxing.
+
+For detailed implementation information, see:
+
+- [`docs/trueforge_integration.md`](docs/trueforge_integration.md)
+- [`docs/frontend_backend_mapping.md`](docs/frontend_backend_mapping.md)
+
+---
+
+## 6. Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Backend | Python, FastAPI |
+| Frontend | HTML, Tailwind CSS, Vanilla JavaScript |
+| Data Validation | Pydantic |
+| HTTP Client | HTTPX |
+| Agent Orchestration | Custom Python orchestrator |
+| MCP Interfaces | Simulated MCP adapters |
+| Skills | Runtime-loaded Markdown Skill files |
+| Memory | Synthetic JSON storage |
+| State Persistence | SQLite |
+| Verification | Allowlisted isolated subprocess |
+| Testing | Pytest |
+| Containerisation | Docker |
+| Deployment | Railway |
+
+The system operates deterministically without requiring an external LLM API key.
+
+An optional LLM integration can enrich narrative output, with deterministic fallback behaviour.
+
+---
+
+## 7. Quickstart
+
+### Prerequisites
+
+- Python 3.12 or compatible Python runtime.
+- Git.
+- pip.
+
+### Clone the repository
 
 ```bash
+git clone https://github.com/Aritradas159/custodian-agent.git
 cd custodian-agent
+```
+
+### Create a virtual environment
+
+**Windows:**
+
+```cmd
 python -m venv .venv
+.venv\Scripts\activate
+```
 
-# Windows PowerShell:
-.\.venv\Scripts\Activate.ps1
-# Linux / macOS:
-# source .venv/bin/activate
+**Linux / macOS:**
 
+```bash
+python -m venv .venv
+source .venv/bin/activate
+```
+
+### Install dependencies
+
+```bash
 pip install -r requirements.txt
+```
 
-# Run locally (100% deterministic — zero API keys required)
+### Configure environment
+
+Copy `.env.example` to `.env` and configure the required development settings.
+
+Never commit `.env` or expose approval/admin credentials.
+
+### Start the application
+
+```bash
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open **http://127.0.0.1:8000** in your browser.
+Open:
 
-For standalone local testing in the UI header bar (development-only keys, never hardcoded in JS):
-- Approver 1 key: `dev-approver-oncall-1-key`
-- Approver 2 key: `dev-approver-oncall-2-key`
-- Admin key (for Reset): `dev-admin-recovery-key`
+**http://127.0.0.1:8000**
 
-Run the complete test suite:
+The application starts in deterministic simulation mode. No external API key is required for the default workflow.
+
+### Run the test suite
+
 ```bash
 pytest -v
 ```
 
----
+The Round 1 implementation has previously passed:
 
-## F. TrueForge Local Harness Note
+```text
+67 passed, 1 warning
+```
 
-- The official TrueForge harness can be explored via `npx @truefoundry/trueforge@latest`.
-- Custodian's three playbooks under `skills/*/SKILL.md` follow a structured skill format (`Name`, `Version`, `Description`, `Purpose`, `Inputs`, `Instructions`, `Expected Output`, `Safety Restrictions`, `Failure Handling`) and are loaded at runtime into the audit trail.
-- All MCP interfaces in Round 1 are **Simulated MCP Interfaces** designed to mirror live MCP tool contracts behind `ToolGuard`.
-- Replacing `StandaloneApprovalAdapter` and simulated MCPs with live hosted TrueForge Tool Approval, Daytona sandboxes, and production MCP servers is scoped for Round 2.
-
----
-
-## G. Railway Deployment Guide
-
-1. Push `custodian-agent/` to GitHub (ensure `.env` is never committed).
-2. Create a new Railway project and deploy from the GitHub repository (Railway detects `Dockerfile` and `railway.json`).
-3. Configure environment variables in Railway:
-   - `MEMORY_PATH=/data/memory.json`
-   - `NOTIFICATIONS_PATH=/data/notifications.json`
-   - `STATE_DB_PATH=/data/custodian_state.db`
-   - `APPROVAL_TIMEOUT_SEC=600`
-   - `CUSTODIAN_APPROVER_KEY=<your-dev-approver-key>`
-   - `CUSTODIAN_ADMIN_KEY=<your-dev-admin-key>`
-   - Optional: `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` (leave blank for deterministic mode).
-4. Add a **Persistent Volume** and mount it at `/data`.
-5. Set the service to **1 replica** (single-replica deployment recommended for SQLite + local file locking).
-6. Verify `GET /health` returns HTTP 200 with `"status": "ok"`.
-7. Open the Railway public URL to use the Custodian dashboard.
-
-> **Sandbox Note on Railway:** Standard Railway containers do not provide privileged nested Docker sandboxing. Round 1 therefore uses the **Allowlisted Isolated Subprocess Verifier** (fixed pre-written script, `TemporaryDirectory`, `env={"PYTHONNOUSERSITE": "1"}`, 5s timeout); full Daytona sandboxing is proposed for Round 2.
+Test results may vary with subsequent changes.
 
 ---
 
-## H. Demo Walkthrough
+## 8. Railway Deployment
 
-1. **Happy Path (Triage → Human Approval → Simulated Revert):**
-   - Click **Trigger Incident Alert** (all drill boxes unchecked).
-   - Observe the 7-step timeline pause at **Step 5: Human Approval Gate** (`AWAITING_HUMAN_APPROVAL`).
-   - Enter `X-Approver-Key` in the top bar → click **Load Operator Challenge** → click **APPROVE REVERT**.
-   - Verify `checkout-api` rolls back from `a9f3c2d` to `7b1e4f0` (`writes=1`) and inspect all 4 Report Blocks.
-2. **Logs-MCP 503 Recovery:**
-   - Check **Simulate Logs-MCP 503 Outage** → click **Trigger Incident Alert**.
-   - Observe 2 bounded retries in the timeline, amber **PARTIAL EVIDENCE** banner, lowered confidence (`MEDIUM`), and `OpsNotify-MCP` escalation.
-3. **Sandbox Verification Failure (Safety Abort):**
-   - Check **Simulate Sandbox Verification Failure** → click **Trigger Incident Alert**.
-   - Observe immediate transition to `SAFETY_ABORTED` + `OpsNotify-MCP` escalation; the approval gate is **never** shown.
-4. **Human Rejection & Subsequent Memory Recall:**
-   - Reset (or trigger a fresh incident), load operator challenge, enter a rejection reason (e.g., `"Defer rollback during peak checkout window"`), and click **REJECT & KEEP READ-ONLY**.
-   - Verify target stays read-only (`writes=0`), escalation appears in **OpsNotify**, and entry appears in **Synthetic Memory**.
-   - Trigger a second incident: **Forensics** retrieves and surfaces Run 1's exact rejection reason from Synthetic Memory.
+Custodian can be deployed using its Dockerfile and Railway configuration.
+
+### Deployment Steps
+
+1. Push the repository to GitHub.
+2. Create a Railway project.
+3. Deploy from the `custodian-agent` GitHub repository.
+4. Allow Railway to build using the repository Dockerfile.
+5. Configure the required environment variables.
+6. Add a persistent volume mounted at `/data`.
+7. Use a single application replica when using local SQLite and file locking.
+8. Generate a public domain.
+9. Verify the health endpoint.
+
+### Environment Variables
+
+Configure the following variables in Railway:
+
+| Variable | Example |
+|---|---|
+| `MEMORY_PATH` | `/data/memory.json` |
+| `NOTIFICATIONS_PATH` | `/data/notifications.json` |
+| `STATE_DB_PATH` | `/data/custodian_state.db` |
+| `APPROVAL_TIMEOUT_SEC` | `600` |
+| `CUSTODIAN_APPROVER_KEY` | Secure deployment secret |
+| `CUSTODIAN_ADMIN_KEY` | Secure deployment secret |
+
+Optional LLM configuration:
+
+| Variable | Purpose |
+|---|---|
+| `LLM_API_KEY` | Optional provider credential |
+| `LLM_BASE_URL` | Optional API endpoint |
+| `LLM_MODEL` | Optional model identifier |
+
+Keep all credentials in Railway's environment-variable settings. Never place real credentials in source code or GitHub.
+
+### Persistent Storage
+
+Mount a Railway Persistent Volume at:
+
+```text
+/data
+```
+
+This allows configured local state files and the SQLite database to survive container replacement.
+
+### Health Check
+
+Verify:
+
+```text
+GET /health
+```
+
+Expected response:
+
+```json
+{
+  "status": "ok"
+}
+```
+
+### Deployment Isolation Note
+
+Standard Railway containers do not provide privileged nested Docker sandboxing.
+
+Round 1 therefore uses an allowlisted isolated subprocess verifier with:
+
+- Fixed pre-written verification scripts.
+- Temporary working directories.
+- Restricted environment variables.
+- A five-second execution timeout.
+
+Full Daytona-based sandboxing is proposed for Round 2.
 
 ---
 
-## I. Safety & Threat Model
+## 9. Demo Walkthrough
 
-- **100% Synthetic Execution:** Zero production network calls, zero real Git/cloud credentials.
-- **Hard Approval Boundary:** Remediation can only run from `AWAITING_HUMAN_APPROVAL` with matching `incident_id`, `proposed_action`, `target_service`, single-use SHA-256 hashed token, and `now < expires_at`.
-- **Anti-Self-Approval:** `/api/triage` never returns raw tokens; initiators cannot retrieve tokens or approve their own incidents (HTTP 403).
-- **Cross-Incident Idempotency:** Global target execution lock + execution-time policy revalidation reject duplicate/no-op rollbacks (HTTP 409).
-- **Tool Allowlisting:** `ToolGuard` restricts sub-agents to 9 allowlisted tools and blocks host paths and shell/Python execution payloads.
-- **Zero-PII Synthetic Memory:** Strict Pydantic allowlist (`extra="forbid"`) rejects emails, IPs, phones, GitHub/AWS/Bearer/JWT/private-key secrets, identifiable names, and raw log payloads.
+The following scenarios demonstrate the main Custodian workflow.
+
+### Scenario 1 — Successful Incident Investigation and Remediation
+
+1. Open the dashboard.
+2. Leave all failure-drill checkboxes unchecked.
+3. Click **Trigger Incident Alert**.
+4. Observe the seven-step execution timeline.
+5. Wait for the workflow to pause at `AWAITING_HUMAN_APPROVAL`.
+6. Load the authorised operator challenge.
+7. Review the proposed rollback and supporting evidence.
+8. Approve the simulated remediation.
+9. Verify the simulated deployment changes from `a9f3c2d` to `7b1e4f0`.
+10. Inspect the four incident-report blocks.
+
+### Scenario 2 — Logs-MCP Outage Recovery
+
+1. Enable **Simulate Logs-MCP 503 Outage**.
+2. Trigger an incident.
+3. Observe two bounded retries.
+4. Inspect the partial-evidence indicator.
+5. Observe the reduced confidence level.
+6. Verify simulated OpsNotify-MCP escalation.
+
+### Scenario 3 — Verification Failure
+
+1. Enable **Simulate Sandbox Verification Failure**.
+2. Trigger an incident.
+3. Observe the `SAFETY_ABORTED` transition.
+4. Verify that the approval gate is not presented.
+5. Confirm that no remediation is executed.
+
+### Scenario 4 — Human Rejection and Memory Recall
+
+1. Trigger a fresh incident.
+2. Load the operator challenge.
+3. Enter a rejection reason.
+4. Select **REJECT & KEEP READ-ONLY**.
+5. Verify that the simulated target remains unchanged (`writes=0`).
+6. Inspect the escalation history and Synthetic Memory.
+7. Trigger another incident.
+8. Observe the Forensics Sub-Agent retrieving the previous rejection reason.
 
 ---
 
-## J. Known Limitations
+## 10. Safety and Threat Model
 
-- **Standalone Approval Adapter:** Development-only key mapping, not genuine hosted TrueForge Tool Approval or production IAM/OIDC.
-- **Simulated MCPs:** All observability, Git, and OpsNotify interfaces are local synthetic implementations.
-- **Subprocess Isolation:** Uses an allowlisted isolated subprocess, not OS-level container/Daytona isolation.
-- **Token Estimates:** Context Engineering token counts are `characters ÷ 4` estimates, not live tokenizer output.
-- **Python 3.12 Runtime:** Code is statically Python 3.12-compatible and `Dockerfile` targets `python:3.12-slim`, but local tests were executed on Windows Python 3.15.2 (Python 3.12 runtime execution is unverified locally until built in Docker/Railway).
+Safety is a core design requirement.
+
+### Synthetic Execution
+
+- No production infrastructure connections.
+- No real GitHub API calls.
+- No real cloud credentials.
+- No real production remediation.
+- No PII in synthetic Memory.
+
+### Approval Enforcement
+
+Remediation requires:
+
+- The correct incident.
+- The expected proposed action.
+- The intended target service.
+- A valid, single-use approval token.
+- An unexpired approval challenge.
+- Successful execution-time policy validation.
+
+### Anti-Self-Approval
+
+The initiator cannot approve their own incident.
+
+Raw approval tokens are not returned by the investigation endpoint.
+
+### Cross-Incident Protection
+
+Global target execution locking and execution-time policy revalidation help prevent duplicate or no-op simulated rollbacks.
+
+### Tool Allowlisting
+
+ToolGuard restricts sub-agents to nine allowlisted tools and blocks disallowed host paths and shell/Python execution payloads.
+
+### Synthetic Memory Protection
+
+Memory uses a strict Pydantic allowlist with `extra="forbid"`.
+
+Sensitive patterns such as emails, IP addresses, phone numbers, GitHub/AWS credentials, Bearer tokens, JWTs, and private keys are rejected or filtered.
+
+These protections are defensive application-level controls, not a guarantee that every possible form of sensitive information will be detected.
+
+---
+
+## 11. Known Limitations
+
+Custodian is a Round 1 prototype, not a production incident-response platform.
+
+| Area | Current Limitation |
+|---|---|
+| Approval | Standalone development adapter, not hosted TrueForge Tool Approval or production IAM/OIDC |
+| MCP | Simulated local interfaces, not live observability or GitHub integrations |
+| Memory | Synthetic local storage, not managed TrueForge Memory |
+| Sub-agents | Local Python orchestration, not managed hosted agents |
+| Sandbox | Isolated subprocess, not OS-level container or Daytona isolation |
+| Context Engineering | Token counts use `characters ÷ 4` estimates, not live tokenizer output |
+| Runtime | Docker targets Python 3.12, but the local test run was performed on Windows Python 3.15.2; Python 3.12 runtime execution remains to be verified |
+
+Production deployment would require additional authentication, authorisation, isolation, observability, persistence, and operational hardening.
+
+---
+
+## 12. Repository Structure
+
+```text
+custodian-agent/
+│
+├── app/
+│   ├── main.py
+│   ├── orchestrator.py
+│   ├── approval_adapter.py
+│   ├── memory_store.py
+│   ├── state_machine.py
+│   ├── state_store.py
+│   ├── schemas.py
+│   ├── simulated_mcp.py
+│   ├── tool_guard.py
+│   │
+│   ├── mcp_tools/
+│   │   └── opsnotify_mcp.py
+│   │
+│   ├── subagents/
+│   │   ├── telemetry.py
+│   │   ├── forensics.py
+│   │   └── verifier.py
+│   │
+│   └── static/
+│       └── index.html
+│
+├── skills/
+│   ├── log-anomaly-extractor/
+│   │   └── SKILL.md
+│   ├── commit-blast-correlator/
+│   │   └── SKILL.md
+│   └── sandbox-rollback-verifier/
+│       └── SKILL.md
+│
+├── synthetic_data/
+│   └── scenario_checkout_5xx.py
+│
+├── tests/
+│   ├── test_audit_fixes.py
+│   ├── test_stage1.py
+│   ├── test_stage2.py
+│   └── test_stage3.py
+│
+├── docs/
+│   ├── DEMO_VIDEO_SCRIPT.md
+│   ├── frontend_backend_mapping.md
+│   └── trueforge_integration.md
+│
+├── Dockerfile
+├── railway.json
+├── requirements.txt
+├── .env.example
+├── .gitignore
+└── README.md
+```
+
+---
+
+## 13. Future Scope — Round 2
+
+Potential extensions include:
+
+- Genuine hosted TrueForge Tool Approval integration.
+- Managed sub-agent orchestration.
+- Live read-only observability integrations.
+- GitHub and incident-management MCP servers.
+- Daytona-based ephemeral sandbox execution.
+- Production-grade identity and access management.
+- Advanced incident correlation and historical learning.
+- Real tokenizer-based context measurement.
+
+These are proposed improvements, not claimed Round 1 capabilities.
+
+---
+
+## 14. Team
+
+**Team Name:** helloworld
+
+**Project:** Custodian — Autonomous Incident Triage and Human-Approved Remediation Agent
+
+**Hackathon:** Code Relay 5.0, IIT Bhubaneswar
+
+**Track:** Web2 — Agentic AI × TrueFoundry
+
+**Sub-track:** 04 — Incident Response Agent
+
+---
+
+## 15. Links
+
+- **GitHub Repository:** https://github.com/Aritradas159/custodian-agent
+- **Live Demonstration:** https://custodian-agent-production.up.railway.app
+
+---
+
+### Final Note
+
+Custodian demonstrates how autonomous agents can reduce the time and complexity involved in incident investigation without removing human oversight from critical remediation decisions.
+
+**Diagnose with evidence. Remediate with approval.**
