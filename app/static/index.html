@@ -4,12 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CUSTODIAN — Autonomous Incident Triage &amp; Human-Approved Remediation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
       theme: {
         extend: {
+          fontFamily: {
+            heading: ['"Geist"', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+            sans: ['"Inter"', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
           colors: {
             navy: { 950: '#070b14', 900: '#0c1322', 800: '#131d33', 700: '#1d2b48' },
             crimson: { 600: '#be123c', 500: '#e11d48', 400: '#fb7185' }
@@ -19,14 +27,38 @@
     };
   </script>
   <style>
-    body { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    :root {
+      --font-heading: 'Geist', ui-sans-serif, system-ui, -apple-system, sans-serif;
+      --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    html {
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    body {
+      font-family: var(--font-sans);
+      font-size: 0.9375rem; /* 15px */
+      line-height: 1.6;
+    }
+    h1, h2, h3, h4, .font-heading {
+      font-family: var(--font-heading);
+      letter-spacing: -0.015em;
+    }
+    .font-metric {
+      font-family: var(--font-heading);
+      font-variant-numeric: tabular-nums;
+    }
+    .mono, pre, code {
+      font-family: var(--font-mono);
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-navy-950 dark:text-slate-100 min-h-screen flex flex-col">
 
   <!-- PERMANENT NON-DISMISSIBLE SIMULATION BANNER -->
-  <div id="simulation-banner" role="status" class="sticky top-0 z-50 bg-crimson-600 text-white text-xs sm:text-sm font-semibold tracking-wide px-4 py-2 text-center border-b border-crimson-400/40 shadow">
+  <div id="simulation-banner" role="status" class="sticky top-0 z-50 bg-crimson-600 text-white text-xs sm:text-sm font-medium px-4 py-2 text-center border-b border-crimson-400/40 shadow">
     SIMULATION MODE — All incidents, telemetry, repositories, and remediation actions are synthetic. No production infrastructure is connected.
   </div>
 
@@ -34,11 +66,11 @@
   <header class="bg-white dark:bg-navy-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-4">
     <div class="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-lg bg-crimson-600/15 border border-crimson-500/40 flex items-center justify-center text-crimson-500 font-bold mono text-lg">C</div>
+        <div class="w-10 h-10 rounded-lg bg-crimson-600/15 border border-crimson-500/40 flex items-center justify-center text-crimson-500 font-bold font-heading text-lg">C</div>
         <div>
           <div class="flex items-center gap-2 flex-wrap">
-            <h1 class="text-xl font-bold tracking-wider">CUSTODIAN</h1>
-            <span class="text-[11px] mono uppercase px-2 py-0.5 rounded bg-slate-200 dark:bg-navy-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
+            <h1 class="text-xl font-semibold">CUSTODIAN</h1>
+            <span class="text-xs font-medium px-2 py-0.5 rounded bg-slate-200 dark:bg-navy-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
               Code Relay 5.0 · Team helloworld
             </span>
           </div>
@@ -51,12 +83,12 @@
         <label class="flex items-center gap-1.5 bg-slate-100 dark:bg-navy-800 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5">
           <span class="text-slate-500 dark:text-slate-400 font-medium">Approver Key:</span>
           <input id="approver-key-input" type="password" autocomplete="off" placeholder="X-Approver-Key"
-            class="bg-transparent focus:outline-none mono w-36 text-slate-900 dark:text-slate-100" />
+            class="bg-transparent focus:outline-none w-36 text-slate-900 dark:text-slate-100" />
         </label>
         <label class="flex items-center gap-1.5 bg-slate-100 dark:bg-navy-800 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5">
           <span class="text-slate-500 dark:text-slate-400 font-medium">Admin Key:</span>
           <input id="admin-key-input" type="password" autocomplete="off" placeholder="X-Admin-Key"
-            class="bg-transparent focus:outline-none mono w-32 text-slate-900 dark:text-slate-100" />
+            class="bg-transparent focus:outline-none w-32 text-slate-900 dark:text-slate-100" />
         </label>
         <button id="theme-toggle-btn" type="button"
           class="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-navy-800 hover:bg-slate-200 dark:hover:bg-navy-700 transition">
@@ -96,7 +128,7 @@
 
       <!-- FAILURE DRILL CHECKBOXES -->
       <div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800">
-        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Failure &amp; Recovery Drills</div>
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">Failure &amp; Recovery Drills</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
           <label class="flex items-center gap-2 p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950/60 cursor-pointer">
             <input id="drill-logs-503" type="checkbox" class="accent-crimson-600" />
@@ -121,32 +153,32 @@
     <!-- DASHBOARD KPIs & SERVICE STATUS -->
     <section aria-label="Operations Dashboard" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
       <div class="rounded-lg bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-3.5">
-        <div class="text-[11px] uppercase text-slate-500">Total Incidents</div>
-        <div id="kpi-total" class="text-2xl font-bold mono mt-1">—</div>
+        <div class="text-xs font-medium text-slate-500">Total Incidents</div>
+        <div id="kpi-total" class="text-2xl font-semibold font-metric mt-1">—</div>
       </div>
       <div class="rounded-lg bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-3.5">
-        <div class="text-[11px] uppercase text-slate-500">Active</div>
-        <div id="kpi-active" class="text-2xl font-bold mono mt-1">—</div>
+        <div class="text-xs font-medium text-slate-500">Active</div>
+        <div id="kpi-active" class="text-2xl font-semibold font-metric mt-1">—</div>
       </div>
       <div class="rounded-lg bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-3.5">
-        <div class="text-[11px] uppercase text-amber-500">Pending Approval</div>
-        <div id="kpi-pending" class="text-2xl font-bold mono mt-1 text-amber-500">—</div>
+        <div class="text-xs font-medium text-amber-500">Pending Approval</div>
+        <div id="kpi-pending" class="text-2xl font-semibold font-metric mt-1 text-amber-500">—</div>
       </div>
       <div class="rounded-lg bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-3.5">
-        <div class="text-[11px] uppercase text-emerald-500">Completed</div>
-        <div id="kpi-completed" class="text-2xl font-bold mono mt-1 text-emerald-500">—</div>
+        <div class="text-xs font-medium text-emerald-500">Completed</div>
+        <div id="kpi-completed" class="text-2xl font-semibold font-metric mt-1 text-emerald-500">—</div>
       </div>
       <div class="rounded-lg bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-3.5">
-        <div class="text-[11px] uppercase text-slate-500">Rejected / Escalated</div>
-        <div id="kpi-rejected" class="text-2xl font-bold mono mt-1">—</div>
+        <div class="text-xs font-medium text-slate-500">Rejected / Escalated</div>
+        <div id="kpi-rejected" class="text-2xl font-semibold font-metric mt-1">—</div>
       </div>
       <div class="rounded-lg bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-3.5">
-        <div class="text-[11px] uppercase text-crimson-500">Safety Aborts</div>
-        <div id="kpi-aborted" class="text-2xl font-bold mono mt-1 text-crimson-500">—</div>
+        <div class="text-xs font-medium text-crimson-500">Safety Aborts</div>
+        <div id="kpi-aborted" class="text-2xl font-semibold font-metric mt-1 text-crimson-500">—</div>
       </div>
       <div class="rounded-lg bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-3.5 col-span-2 sm:col-span-1">
-        <div class="text-[11px] uppercase text-slate-500">checkout-api (Sim)</div>
-        <div id="target-commit" class="text-sm font-bold mono mt-1">—</div>
+        <div class="text-xs font-medium text-slate-500">checkout-api (Sim)</div>
+        <div id="target-commit" class="text-sm font-semibold font-heading mt-1">—</div>
         <div id="target-mode" class="text-[11px] text-slate-500 mt-0.5">—</div>
       </div>
     </section>
@@ -157,7 +189,7 @@
         <div>
           <div class="flex items-center gap-2">
             <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-            <h2 class="text-lg font-bold tracking-wide text-amber-600 dark:text-amber-400">HUMAN APPROVAL REQUIRED</h2>
+            <h2 class="text-lg font-semibold text-amber-600 dark:text-amber-400">HUMAN APPROVAL REQUIRED</h2>
           </div>
           <p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
             TrueForge-Compatible Approval Adapter (Round 1 Standalone) · Simulated Operator Channel
@@ -165,8 +197,8 @@
         </div>
         <div class="flex items-center gap-3">
           <div class="text-right">
-            <div class="text-[11px] uppercase text-slate-500 dark:text-slate-400">Approval Expires In</div>
-            <div id="approval-countdown" class="text-lg font-bold mono text-amber-600 dark:text-amber-400">—</div>
+            <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Approval Expires In</div>
+            <div id="approval-countdown" class="text-lg font-semibold font-metric text-amber-600 dark:text-amber-400">—</div>
           </div>
           <button id="fetch-approval-btn" type="button"
             class="px-3 py-2 rounded-lg text-xs font-semibold border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 transition">
@@ -207,7 +239,7 @@
       <div class="flex flex-col md:flex-row gap-3 items-stretch md:items-end pt-2 border-t border-amber-500/30">
         <div class="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
           <div>
-            <label for="reject-category" class="block text-[11px] uppercase text-slate-500 mb-1">Rejection Category</label>
+            <label for="reject-category" class="block text-xs font-medium text-slate-500 mb-1">Rejection Category</label>
             <select id="reject-category" class="w-full text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-navy-950 px-2.5 py-2">
               <option value="PEAK_TRAFFIC_WINDOW">PEAK_TRAFFIC_WINDOW</option>
               <option value="PREFER_ALTERNATIVE_FIX">PREFER_ALTERNATIVE_FIX</option>
@@ -217,7 +249,7 @@
             </select>
           </div>
           <div class="sm:col-span-2">
-            <label for="reject-reason-input" class="block text-[11px] uppercase text-slate-500 mb-1">Rejection Reason (stored sanitized in Synthetic Memory)</label>
+            <label for="reject-reason-input" class="block text-xs font-medium text-slate-500 mb-1">Rejection Reason (stored sanitized in Synthetic Memory)</label>
             <input id="reject-reason-input" type="text" maxlength="300"
               placeholder="e.g., Defer rollback during peak checkout window; feature-flag preferred"
               class="w-full text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-navy-950 px-3 py-2" />
@@ -225,11 +257,11 @@
         </div>
         <div class="flex items-center gap-2">
           <button id="approve-revert-btn" type="button" disabled
-            class="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-bold tracking-wide transition">
+            class="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold transition">
             APPROVE REVERT
           </button>
           <button id="reject-readonly-btn" type="button" disabled
-            class="px-4 py-2.5 rounded-lg bg-crimson-600 hover:bg-crimson-500 disabled:opacity-40 text-white text-xs font-bold tracking-wide transition">
+            class="px-4 py-2.5 rounded-lg bg-crimson-600 hover:bg-crimson-500 disabled:opacity-40 text-white text-xs font-semibold transition">
             REJECT &amp; KEEP READ-ONLY
           </button>
         </div>
@@ -241,7 +273,7 @@
       <!-- RECENT INCIDENTS LIST -->
       <aside class="lg:col-span-4 rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-4 flex flex-col">
         <div class="flex items-center justify-between mb-3">
-          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Recent Incidents</h2>
+          <h2 class="text-sm font-semibold text-slate-700 dark:text-slate-200">Recent Incidents</h2>
           <button id="refresh-btn" type="button" class="text-xs text-crimson-500 hover:underline">Refresh</button>
         </div>
         <div id="incidents-list" class="space-y-2 text-xs flex-1 overflow-y-auto max-h-[420px]">
@@ -253,10 +285,10 @@
       <section aria-label="Seven-Step Execution Timeline" class="lg:col-span-8 rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-4">
         <div class="flex items-center justify-between mb-3">
           <div>
-            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Live Seven-Step Execution Timeline</h2>
-            <p class="text-[11px] text-slate-500">Driven exclusively by actual backend events from <span class="mono">/api/incidents/{id}/timeline</span></p>
+            <h2 class="text-sm font-semibold text-slate-700 dark:text-slate-200">Live Seven-Step Execution Timeline</h2>
+            <p class="text-xs text-slate-500">Driven exclusively by actual backend events from <span class="mono">/api/incidents/{id}/timeline</span></p>
           </div>
-          <span id="active-incident-badge" class="mono text-xs px-2.5 py-1 rounded bg-slate-100 dark:bg-navy-800 border border-slate-300 dark:border-slate-700">No incident selected</span>
+          <span id="active-incident-badge" class="text-xs font-medium px-2.5 py-1 rounded bg-slate-100 dark:bg-navy-800 border border-slate-300 dark:border-slate-700">No incident selected</span>
         </div>
 
         <ol id="seven-step-list" class="grid grid-cols-1 sm:grid-cols-7 gap-2 mb-4 text-[11px]">
@@ -278,8 +310,8 @@
     <!-- INCIDENT REPORT — FOUR SCANNABLE BLOCKS -->
     <section id="incident-report-section" aria-label="Incident Report" class="space-y-4">
       <div class="flex items-center justify-between">
-        <h2 class="text-base font-bold uppercase tracking-wider">Incident Report</h2>
-        <span id="report-confidence-badge" class="text-xs mono px-2.5 py-1 rounded bg-slate-200 dark:bg-navy-800">Confidence: —</span>
+        <h2 class="text-base font-semibold">Incident Report</h2>
+        <span id="report-confidence-badge" class="text-xs font-medium px-2.5 py-1 rounded bg-slate-200 dark:bg-navy-800">Confidence: —</span>
       </div>
 
       <!-- PARTIAL EVIDENCE AMBER BANNER -->
@@ -290,7 +322,7 @@
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <!-- BLOCK 1: ROOT CAUSE & EVIDENCE -->
         <div class="rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-crimson-500">Block 1 — Root Cause &amp; Evidence</h3>
+          <h3 class="text-sm font-semibold text-crimson-500">Block 1 — Root Cause &amp; Evidence</h3>
           <div id="report-block-1" class="text-xs space-y-2 text-slate-700 dark:text-slate-300">
             <div class="text-slate-500 italic">No incident report loaded.</div>
           </div>
@@ -298,7 +330,7 @@
 
         <!-- BLOCK 2: BLAST RADIUS & CONTEXT ENGINEERING -->
         <div class="rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-crimson-500">Block 2 — Blast Radius &amp; Context Engineering</h3>
+          <h3 class="text-sm font-semibold text-crimson-500">Block 2 — Blast Radius &amp; Context Engineering</h3>
           <div id="report-block-2" class="text-xs space-y-2 text-slate-700 dark:text-slate-300">
             <div class="text-slate-500 italic">No incident report loaded.</div>
           </div>
@@ -307,8 +339,8 @@
         <!-- BLOCK 3: VERIFICATION & APPROVAL -->
         <div class="rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3">
           <div class="flex items-center justify-between gap-2 flex-wrap">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-crimson-500">Block 3 — Verification &amp; Approval</h3>
-            <span class="text-[10px] mono text-slate-500">Allowlisted Isolated Subprocess Verifier — Railway-safe; Daytona proposed for Round 2</span>
+            <h3 class="text-sm font-semibold text-crimson-500">Block 3 — Verification &amp; Approval</h3>
+            <span class="text-xs text-slate-500">Allowlisted Isolated Subprocess Verifier — Railway-safe; Daytona proposed for Round 2</span>
           </div>
           <div id="report-block-3" class="text-xs space-y-2 text-slate-700 dark:text-slate-300">
             <div class="text-slate-500 italic">No incident report loaded.</div>
@@ -317,7 +349,7 @@
 
         <!-- BLOCK 4: AUDIT TRAIL & TIMINGS -->
         <div class="rounded-xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-crimson-500">Block 4 — Audit Trail &amp; Timings</h3>
+          <h3 class="text-sm font-semibold text-crimson-500">Block 4 — Audit Trail &amp; Timings</h3>
           <div id="report-block-4" class="text-xs space-y-2 text-slate-700 dark:text-slate-300">
             <div class="text-slate-500 italic">No incident report loaded.</div>
           </div>
@@ -409,7 +441,7 @@
         SAFETY_ABORTED: 'bg-crimson-500/20 text-crimson-600 dark:text-crimson-300 border-crimson-500/40',
       };
       const cls = map[st] || 'bg-slate-500/15 text-slate-500 border-slate-500/30';
-      return `<span class="mono text-[10px] px-1.5 py-0.5 rounded border ${cls}">${esc(st)}</span>`;
+      return `<span class="text-xs font-medium px-1.5 py-0.5 rounded border ${cls}">${esc(st)}</span>`;
     }
 
     async function refreshAll() {
@@ -660,7 +692,7 @@
         </div>` : `<div class="text-slate-500 italic">Log compression stats unavailable (Logs-MCP outage).</div>`;
 
       $('report-block-2').innerHTML = `
-        <div class="flex gap-4"><span>Service: <strong class="mono">${esc(rep.incident.service_id)}</strong></span><span>Endpoint: <strong class="mono">/api/v1/orders</strong></span></div>
+        <div class="flex gap-4"><span>Service: <strong class="font-medium">${esc(rep.incident.service_id)}</strong></span><span>Endpoint: <strong class="mono">/api/v1/orders</strong></span></div>
         ${metricsHtml}
         <div class="pt-1 font-semibold">Context Engineering</div>
         ${ceHtml}
@@ -900,15 +932,15 @@
     $('tab-memory-btn').addEventListener('click', () => {
       $('panel-memory').classList.remove('hidden');
       $('panel-opsnotify').classList.add('hidden');
-      $('tab-memory-btn').className = 'text-xs font-bold uppercase tracking-wider text-crimson-500 border-b-2 border-crimson-500 pb-1';
-      $('tab-opsnotify-btn').className = 'text-xs font-bold uppercase tracking-wider text-slate-500 hover:text-slate-300 pb-1';
+      $('tab-memory-btn').className = 'text-xs font-semibold text-crimson-500 border-b-2 border-crimson-500 pb-1';
+      $('tab-opsnotify-btn').className = 'text-xs font-semibold text-slate-500 hover:text-slate-300 pb-1';
     });
 
     $('tab-opsnotify-btn').addEventListener('click', () => {
       $('panel-opsnotify').classList.remove('hidden');
       $('panel-memory').classList.add('hidden');
-      $('tab-opsnotify-btn').className = 'text-xs font-bold uppercase tracking-wider text-crimson-500 border-b-2 border-crimson-500 pb-1';
-      $('tab-memory-btn').className = 'text-xs font-bold uppercase tracking-wider text-slate-500 hover:text-slate-300 pb-1';
+      $('tab-opsnotify-btn').className = 'text-xs font-semibold text-crimson-500 border-b-2 border-crimson-500 pb-1';
+      $('tab-memory-btn').className = 'text-xs font-semibold text-slate-500 hover:text-slate-300 pb-1';
     });
 
     $('theme-toggle-btn').addEventListener('click', () => {
